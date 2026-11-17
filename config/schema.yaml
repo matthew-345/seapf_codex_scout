@@ -1,0 +1,121 @@
+# Codex Scout export schema.
+# Vocabularies were loaded from the SEAPF DATA CORE vocabulary tab exactly as written.
+# Column order here is the exact order of the exported CSV header.
+# Code must NEVER correct vocabulary values, including quirks such as
+# "Defence / Security Pact" vs "Defense" and "Regulation/Regulatory Change".
+
+columns:
+  - Event ID
+  - Date Added
+  - Policy Title
+  - Short Title
+  - Country
+  - Region
+  - Organization
+  - Editorial Pillar
+  - Domain
+  - Instrument Type
+  - Affected Sectors
+  - Adoption Date
+  - Implementation Date
+  - Executive Summary
+  - Keywords
+  - Official Source URL
+
+vocabularies:
+  countries:
+    - "Brunei"
+    - "Cambodia"
+    - "Indonesia"
+    - "Laos"
+    - "Malaysia"
+    - "Myanmar"
+    - "Philippines"
+    - "Singapore"
+    - "Thailand"
+    - "Timor-Leste"
+    - "Vietnam"
+    - "Fiji"
+    - "Papua New Guinea"
+    - "Solomon Islands"
+    - "Vanuatu"
+    - "Samoa"
+    - "Tonga"
+    - "Kiribati"
+    - "Micronesia"
+    - "Marshall Islands"
+    - "Palau"
+    - "Nauru"
+    - "Tuvalu"
+    - "Cook Islands"
+    - "Niue"
+  regions:
+    - "Southeast Asia"
+    - "Pacific"
+  pillars:
+    - "Society & Identity"
+    - "Economics"
+    - "Power & Geopolitics"
+  domains:
+    - "Industry & Technology"
+    - "Trade & Investment"
+    - "Energy & Resources"
+    - "Climate & Environment"
+    - "Infrastructure & Transport"
+    - "Agriculture & Food Security"
+    - "Finance & Fiscal Policy"
+    - "Education & Skills"
+    - "Healthcare & Public Health"
+    - "Social Protection & Welfare"
+    - "Governance & Public Administration"
+    - "Defense & Security"
+    - "Foreign Policy & Regional Integration"
+    - "Migration & Labour Mobility"
+    - "Culture & Identity"
+    - "Labour & Employment"
+    - "Indigenous Peoples & Land Rights"
+  instrument_types:
+    - "Legislation"
+    - "Executive Order / Decree"
+    - "Regulation/Regulatory Change"
+    - "Budget / Fiscal Measure"
+    - "Industrial Strategy / White Paper"
+    - "Trade Agreement"
+    - "Investment Approval / Major Project"
+    - "Defence / Security Pact"
+    - "Judicial Ruling"
+    - "Constitutional Amendment"
+    - "National Strategy/Plan"
+    - "Government Programme / Scheme"
+  affected_sectors:
+    - "Agriculture"
+    - "Forestry & Land Use"
+    - "Fisheries & Marine"
+    - "Mining & Extractives"
+    - "Energy"
+    - "Water & Sanitation"
+    - "Electricity & Grid"
+    - "Manufacturing"
+    - "Construction & Infrastructure"
+    - "Transport & Logistics"
+    - "Finance & Insurance"
+    - "Digital Economy & ICT"
+    - "Tourism & Hospitality"
+    - "Education & Research"
+    - "Healthcare & Public Health"
+    - "Social Protection & Welfare"
+    - "Public Administration"
+    - "Defense & Security"
+    - "Trade"
+    - "Environment & Climate"
+    - "Urban & Regional Development"
+
+criteria:
+  - "National direction change: new national strategy, major legal or constitutional reform, fundamental shift in policy direction."
+  - "Substantial resource allocation: new funds, large investment programs, sovereign wealth fund restructuring."
+  - "Institutional creation or abolition: ministry, regulator, state-owned enterprise or equivalent."
+  - "Cross-border or regional implications: ASEAN or PIF commitments, trade agreements, defence pacts, migration frameworks, regional cooperation mechanisms."
+  - "Rights, obligations or market access alteration: new taxes, subsidies, investment screening, labour law reform."
+  - "Novelty: first instance of a policy type in the country or region."
+
+temporal_scope: "Include an action when its implementation date (or adoption date if immediate) is on or after 2026-01-01. A policy adopted before 2026 that enters force in 2026 or later is included, with the original adoption date recorded. Actions in force before 2026-01-01 are excluded."

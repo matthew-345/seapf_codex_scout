@@ -1,0 +1,73 @@
+# Validation configuration for Codex Scout. Loaded at runtime by scout/validate.py.
+
+learning_mode: true
+
+# Words that make the Executive Summary "assessment language" (soft flag S2).
+assessment_words:
+  - strengthens
+  - strengthened
+  - landmark
+  - historic
+  - historical
+  - revolutionary
+  - groundbreaking
+  - unprecedented
+  - pivotal
+  - monumental
+  - bold
+  - ambitious
+  - crucial
+  - critical
+  - vital
+
+# Flags that mark a source as unofficial for the purpose of hard rule H2.
+unofficial_flags:
+  - commercial_database
+  - mirror
+  - state_news_agency
+
+# Low-confidence languages for soft flag S4.
+low_confidence_languages:
+  - km
+  - lo
+  - my
+  - tet
+
+hard_rules:
+  H1:
+    description: "Country, Region, Pillar, Domain, Instrument Type and every Affected Sector match the vocabularies exactly."
+  H2:
+    description: "Official Source URL present, resolves, and on an official domain in the registry, or an override reason is recorded."
+  H3:
+    description: "Adoption evidence present and quoted from the source text."
+  H4:
+    description: "Implementation date on or after 2026-01-01, or adoption date on or after 2026-01-01 when implementation is immediate or blank."
+    window_start: "2026-01-01"
+  H5:
+    description: "Dates valid YYYY-MM-DD, adoption not after implementation and not after today."
+  H6:
+    description: "Exactly one Pillar, one Domain, one Instrument Type."
+  H7:
+    description: "Policy Title at most 15 words, Short Title at most 7, Executive Summary three to five sentences with no line breaks."
+    max_policy_title_words: 15
+    max_short_title_words: 7
+    summary_min_sentences: 3
+    summary_max_sentences: 5
+  H8:
+    description: "Event is not a duplicate of a pending, approved or exported event."
+
+soft_rules:
+  S1:
+    description: "Pillar+Domain pairing never seen in an approved row."
+  S2:
+    description: "Summary contains assessment language or an unsupported claim."
+  S3:
+    description: "State-controlled source and uncorroborated."
+  S4:
+    description: "Source language Khmer, Lao, Burmese or Tetum, or translation partial."
+  S5:
+    description: "Model's confidence in Instrument Type is low."
+  S6:
+    description: "Keywords fewer than three or more than five."
+  S7:
+    description: "Learning-mode unknown official domain."

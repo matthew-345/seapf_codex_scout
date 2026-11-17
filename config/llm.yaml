@@ -1,0 +1,56 @@
+# Config for the LLM provider (scout/llm.py).
+#
+# VERIFY before the first real DeepSeek call:
+#   https://api-docs.deepseek.com/quick_start/pricing
+# Model names and prices MUST be edited here only — never in Python.
+#
+# Prices are conservative placeholders (highest known peak rate). Do NOT
+# treat them as confirmed until verified against the DeepSeek pricing page.
+
+# VERIFY on api-docs.deepseek.com/quick_start/pricing before first real call.
+default_model: deepseek-flash
+
+models:
+  # VERIFY, placeholder, highest known peak rate (USD per 1,000,000 tokens).
+  deepseek-flash:
+    input_usd_per_1m_tokens: 0.30
+    output_usd_per_1m_tokens: 1.20
+  # Kept in case MODEL_NAME is still deepseek-chat. VERIFY.
+  deepseek-chat:
+    input_usd_per_1m_tokens: 0.30
+    output_usd_per_1m_tokens: 1.20
+  # Mock provider — always zero cost.
+  mock:
+    input_usd_per_1m_tokens: 0.0
+    output_usd_per_1m_tokens: 0.0
+
+# Truncate article text to this many characters before sending to the model.
+# If truncation happens, the caller must record it on the candidate.
+max_chars_per_article: 40000
+
+# Candidates with fewer than this many characters of text skip Pass 1.
+min_text_chars: 200
+
+# Words/phrases that mark an assessment or praise in a summary.
+# Used only for the soft lint flag — never used to blank a field.
+assessment_words:
+  - strengthens
+  - landmark
+  - historic
+  - unprecedented
+  - monumental
+  - crucial
+  - critical
+  - vital
+  - pivotal
+  - sweeping
+  - bold
+  - ambitious
+  - transformative
+  - groundbreaking
+  - revolutionary
+  - visionary
+  - forward-looking
+  - comprehensive
+  - robust
+  - dynamic

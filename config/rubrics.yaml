@@ -1,0 +1,67 @@
+# Rubrics for Codex Scout. Edit values here — the pipeline reads this at runtime.
+
+adoption_test: |
+  An instrument is adopted only when a competent authority has issued, signed,
+  promulgated, passed or approved it. Workshops, consultations, drafts,
+  proposals and statements of intent do not count. Pass 1 MUST return the exact
+  sentence from the source text that shows adoption (adoption_evidence). No
+  evidence sentence = does not pass.
+
+exclusions:
+  - "speeches, election promises, manifestos"
+  - "opinion articles, editorials, commentary"
+  - "routine diplomatic meetings and courtesy calls"
+  - "administrative circulars with no policy change"
+  - "local or provincial regulations without national or regional significance"
+  - "annual budget bills without major structural reform"
+  - "minor legislative amendments (schedule updates, deadline extensions, technical corrections)"
+  - "judicial rulings affecting only individual litigants"
+  - "breaking news with no official decision document"
+  - "draft bills, proposals, or policies not formally adopted"
+  - "legally mandated periodic obligations with no discretionary component"
+
+pillar_rubric: |
+  Choose exactly ONE pillar, determined by the primary objective the official
+  text states, with a one-sentence pillar_reason. NEVER derive the pillar from
+  Domain.
+
+  Society & Identity = health, education, labour and skills development, social
+  protection, culture, citizenship, indigenous and land rights, gender and
+  inclusion, migrant worker welfare.
+
+  Economics = macroeconomic and fiscal policy, finance, trade and investment,
+  industry and technology, energy and resources, agriculture, infrastructure,
+  climate and environment, competition, tourism.
+
+  Power & Geopolitics = defence, internal security, foreign policy, regional
+  integration, maritime and territorial sovereignty, border control, visas and
+  asylum, sanctions and export controls, constitutional and electoral reform.
+
+  Overlap default: border control, visas, asylum and anti-trafficking go to
+  Power & Geopolitics; migrant worker welfare, diaspora and integration go to
+  Society & Identity.
+
+instrument_type_guidance: |
+  (Examples to be added by SEAPF.)
+
+summary_rule: |
+  Executive Summary is three to five neutral factual sentences stating only
+  what the source states (who adopted what, when, what it does, who it
+  affects). No assessment language (for example strengthens, landmark,
+  historic), no adjectives of praise, no line breaks. The English summary is
+  translated from the original language. Original-language title and key terms
+  are kept (title in original_language_title, key terms in Keywords).
+
+field_rules: |
+  Date Added = export date YYYY-MM-DD (not the adoption date).
+  Policy Title neutral and descriptive.
+  Short Title is a handle such as BruneiID.
+  Organization is free text, comma-separated when several bodies are involved,
+  NEVER split automatically (names can contain commas).
+  Affected Sectors: values from the sector list, comma plus one space between
+  values.
+  Dates YYYY-MM-DD; if only the month is known use the first of the month and
+  set that date's precision to "month"; unknown stays blank.
+  Keywords: three to five comma-separated tags, no hashtags, local-language
+  terms where useful.
+  Official Source URL: a government document or page, never a news article.

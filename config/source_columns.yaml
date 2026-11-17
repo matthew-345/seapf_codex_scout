@@ -1,0 +1,13 @@
+# Column names to look for in config/sources_raw.csv.
+# The importer auto-detects comma vs tab delimiter and reads with utf-8-sig.
+# If a mapped column is missing from the CSV, the importer prints the CSV's
+# real column names in plain English and stops.
+#
+# feed_url_column is OPTIONAL. If the column is not present in the CSV, the
+# import runs exactly as before: no feed_url, no method=rss. The match is
+# case-insensitive ("Feed", "feed", "FEED" all work).
+
+source_name: "Source Name"
+type: "Type"
+url: "URL"
+feed_url_column: "Feed"

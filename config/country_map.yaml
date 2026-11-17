@@ -1,0 +1,37 @@
+# Maps the name prefix (text before the first " - ", " – " or " —" in the
+# Source Name column) to the exact Codex country name.
+# Unmapped prefixes are listed in the import report and country is left blank.
+
+prefixes:
+  # Short forms used in the source list
+  FSM: "Micronesia"
+  PNG: "Papua New Guinea"
+
+  # Southeast Asia (as written on the vocabulary tab)
+  Brunei: "Brunei"
+  Cambodia: "Cambodia"
+  Indonesia: "Indonesia"
+  Laos: "Laos"
+  Malaysia: "Malaysia"
+  Myanmar: "Myanmar"
+  Philippines: "Philippines"
+  Singapore: "Singapore"
+  Thailand: "Thailand"
+  Timor-Leste: "Timor-Leste"
+  Vietnam: "Vietnam"
+
+  # Pacific (as written on the vocabulary tab)
+  Fiji: "Fiji"
+  Papua New Guinea: "Papua New Guinea"
+  Solomon Islands: "Solomon Islands"
+  Vanuatu: "Vanuatu"
+  Samoa: "Samoa"
+  Tonga: "Tonga"
+  Kiribati: "Kiribati"
+  Micronesia: "Micronesia"
+  Marshall Islands: "Marshall Islands"
+  Palau: "Palau"
+  Nauru: "Nauru"
+  Tuvalu: "Tuvalu"
+  Cook Islands: "Cook Islands"
+  Niue: "Niue"

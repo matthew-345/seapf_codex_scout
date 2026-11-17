@@ -1,0 +1,91 @@
+# STARTER multilingual policy-language word list. SEAPF will extend this file.
+# Used by the prefilter on candidate headlines. Tier 1 sources skip the headline
+# filter, so this list is a convenience, not a gate.
+
+starter: true
+
+# Match is case-insensitive, whole-word. Each list is one language.
+languages:
+  en:
+    - decree
+    - law
+    - regulation
+    - act
+    - bill signed
+    - gazette
+    - ministerial order
+    - cabinet approves
+    - ratify
+    - agreement
+    - ordinance
+    - statute
+  id:
+    - keputusan presiden
+    - peraturan
+    - undang-undang
+    - perppu
+    - keputusan menteri
+    - instruksi presiden
+    - ratifikasi
+  ms:
+    - undang-undang
+    - perintah
+    - akta
+    - warta kerajaan
+    - peraturan
+    - keputusan
+    - ratifikasi
+  vi:
+    - "nghị định"
+    - "luật"
+    - "quyết định"
+    - "thông tư"
+    - "công báo"
+    - "phê chuẩn"
+  fil:
+    - "batas pambansa"
+    - "kautusan"
+    - "proklamasyon"
+    - "executive order"
+    - "republic act"
+    - "ordinansa"
+  th:
+    - "พระราชบัญญัติ"
+    - "พระราชกฤษฎีกา"
+    - "กฎกระทรวง"
+    - "ประกาศ"
+    - "อนุมัติ"
+  km:
+    - "ព្រះរាជក្រឹត្យ"
+    - "អនុក្រឹត្យ"
+    - "ច្បាប់"
+    - "ប្រកាស"
+    - "សេចក្តីសម្រេច"
+  lo:
+    - "ດຳລັດ"
+    - "ກົດໝາຍ"
+    - "ຂໍ້ຕົກລົງ"
+    - "ແຈ້ງການ"
+  my:
+    - "အမိန့်တော်"
+    - "ဥပဒေ"
+    - "နည်းဥပဒေ"
+    - "အမိန့်"
+    - "ကြေညာချက်"
+  tet:
+    - "dekretu"
+    - "lei"
+    - "regulamentu"
+    - "rezolusaun"
+  fj:
+    - "lawa"
+    - "vakatabu"
+    - "vakaroti"
+  sm:
+    - "tulafono"
+    - "poloaiga"
+    - "faaiuga"
+  to:
+    - "lao"
+    - "tuutuuni"
+    - "fakamatala"

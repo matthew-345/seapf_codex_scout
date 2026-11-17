@@ -1,0 +1,114 @@
+# Rules applied by scout/registry.py at import time.
+# Edit values here — the importer reads this file at runtime.
+
+# Suggested tier, by keyword in the Type column. First matching rule wins;
+# rules are checked top to bottom. No match -> tier_suggested blank and flag
+# "needs_tier" with an audit note.
+tier_rules:
+  - tier: "1"
+    keywords:
+      - "gazette"
+      - "legislation"
+      - "parliament"
+      - "national assembly"
+      - "congress"
+      - "cabinet"
+      - "presidential"
+      - "president"
+      - "prime minister"
+      - "pmo"
+      - "ministry"
+      - "minister"
+      - "attorney general"
+      - "agc"
+      - "central bank"
+      - "bank negara"
+      - "supreme court"
+      - "judiciary"
+      - "government department"
+      - "government agency"
+      - "national council"
+  - tier: "2"
+    keywords:
+      - "asean"
+      - "pacific islands forum"
+      - "pif"
+      - "asian development bank"
+      - "adb"
+      - "united nations"
+      - "un agency"
+      - "international monetary fund"
+      - "imf"
+      - "world bank"
+  - tier: "3"
+    keywords:
+      - "media"
+      - "newspaper"
+      - "news"
+      - "press"
+      - "tv"
+      - "television"
+      - "radio"
+      - "times"
+      - "post"
+      - "journal"
+      - "reuters"
+      - "afp"
+      - "bloomberg"
+      - "university"
+      - "institute"
+      - "think tank"
+      - "research"
+      - "foundation"
+      - "analyst"
+      - "news agency"
+      - "legal database"
+
+# Known source flags. Match is case-insensitive substring against Source Name.
+# flags is a list; state_controlled (if present) becomes the column value;
+# note (if present) goes into the notes column.
+known_flags:
+  ThuVienPhapLuat:
+    flags: ["commercial_database"]
+    note: "Commercial database, not the official gazette. The Cong bao is the likely official source (unverified)."
+  GNLM:
+    flags: ["state_controlled"]
+    state_controlled: 1
+  MITV:
+    flags: ["state_controlled"]
+    state_controlled: 1
+  SAC Office:
+    flags: ["state_controlled"]
+    state_controlled: 1
+  AKP:
+    flags: ["state_news_agency"]
+    state_controlled: 1
+  Bernama:
+    flags: ["state_news_agency"]
+    state_controlled: 1
+  Lawphil:
+    flags: ["mirror"]
+    note: "Mirror of official texts, not the official source."
+  IMF:
+    flags: ["international_analysis"]
+    note: "IMF reports are analysis, supporting sources only."
+
+# Countries outside Codex Scout scope. Rows whose name prefix matches (case-
+# insensitive) get the flag "out_of_scope"; the audit and discovery skip them.
+# Country mapping is intentionally NOT set for these prefixes so that no
+# Codex country name is invented.
+out_of_scope_countries:
+  - Australia
+  - New Zealand
+
+# Sources SEAPF wants, but that are not yet in the registry.
+# The import report lists which of these are missing. Do NOT add them here.
+wanted_sources:
+  - Jakarta Post
+  - Rappler
+  - Tuoi Tre
+  - CNA
+  - Malay Mail
+  - ISEAS
+  - East Asia Forum
+  - The Irrawaddy

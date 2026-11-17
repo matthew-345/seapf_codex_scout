@@ -1,0 +1,82 @@
+# Prefilter thresholds and skip lists for Codex Scout.
+# Read at runtime by scout.config.get_prefilter_config() and passed to
+# scout.prefilter.prefilter(). Nothing in this file is hardcoded in Python;
+# change values here, not in code.
+
+# ---------------------------------------------------------------------------
+# Item 1: untrustworthy-date detection (batch-level, computed by the pipeline)
+# ---------------------------------------------------------------------------
+# If a single source contributes at least min_candidates candidates to one
+# prefilter batch AND at least same_date_pct percent of those candidates
+# share the same published_at date, that source's candidates are treated as
+# undated for this run (they then fall through to the undated rule below).
+untrustworthy_date:
+  min_candidates: 20
+  same_date_pct: 90
+
+# ---------------------------------------------------------------------------
+# Item 2: undated candidates (only gazette/legislation sources keep them)
+# ---------------------------------------------------------------------------
+# Candidates with no usable date are kept ONLY when the source looks like a
+# gazette or legislation-type source. Detection is a case-insensitive
+# WHOLE-WORD match against the source's type column. The source's name
+# column is not consulted. See prefilter.py for the matching logic.
+#
+# Rationale for this list: the real values in sources.type include
+#   Government Ministry, Reputable News, Official Gazette, Central Bank,
+#   Think Tank, International Organization, Regional Organization,
+#   Government Database, Reputable News / Policy, Official Gazette (mirror),
+#   Legislative Office, Legal/Regulatory Monitor, Legal / Regulatory,
+#   Government/Program
+# Whole-word matching on the five keywords below catches Official Gazette,
+# Official Gazette (mirror), Legislative Office, Legal/Regulatory Monitor and
+# Legal / Regulatory, and does not accidentally catch Government Database or
+# Reputable News. Do NOT add the words law, act, code, statute, ordinance,
+# decree: they cause false positives on ordinary news types.
+gazette_type_keywords:
+  - gazette
+  - legislative
+  - legislation
+  - legal
+  - regulatory
+
+# ---------------------------------------------------------------------------
+# Item 3: per-source cap on new candidates kept per run
+# ---------------------------------------------------------------------------
+# A single source may not contribute more than this many new candidates to
+# one run. Extras are dropped with reason over_source_cap and are NOT stored,
+# so they are rediscovered on the next run. When a source is over the cap,
+# items are kept in this deterministic order and the tail dropped:
+#   1. dated items first, newest date first
+#   2. then undated items
+#   3. ties broken by URL, ascending
+# So the same items are kept every run.
+per_source_cap: 50
+
+# ---------------------------------------------------------------------------
+# Item 4: URL path-fragment skip list
+# ---------------------------------------------------------------------------
+# Candidates whose URL path contains any of these as a WHOLE PATH SEGMENT
+# (case-insensitive) are dropped with reason url_pattern_skip. Whole segments
+# only, so kurs does not match /kursus/. Query string and fragment are
+# ignored; matching is against the path segments only.
+url_skip_patterns:
+  - kurs
+  - kalender
+  - ctas
+  - document-form
+  - tax-ebook
+  - news-feed
+  - informasi-kurs
+
+# ---------------------------------------------------------------------------
+# Page-change first-run behaviour
+# ---------------------------------------------------------------------------
+# When true, a page_change source that has no saved state file yet records a
+# baseline (writes the state file) and returns NO candidates. Later runs
+# return only links not seen before. This avoids flooding the pipeline with
+# every link on a page the first time the source is seen.
+#
+# Set to false to fall back to the old behaviour (first run returns every
+# current link as candidates). A baseline-only run reports health baseline.
+page_change_first_run_baseline_only: true

@@ -1,0 +1,13 @@
+# Codex Scout — complete dependency list for all 11 parts.
+# Only libraries allowed by the brief appear here.
+
+pyyaml>=6.0.1
+python-dotenv>=1.0.1
+requests>=2.31.0
+feedparser>=6.0.11
+beautifulsoup4>=4.12.3
+trafilatura>=1.9.0
+pypdf>=4.2.0
+openai>=1.30.0
+streamlit>=1.34.0
+pytest>=8.2.0
