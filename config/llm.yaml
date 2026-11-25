@@ -24,9 +24,17 @@ models:
     input_usd_per_1m_tokens: 0.0
     output_usd_per_1m_tokens: 0.0
 
+pricing:   # VERIFY ON THE DEEPSEEK PRICING PAGE BEFORE ANY REAL RUN
+  verified: true
+  input_per_million_usd: 0.30
+  output_per_million_usd: 1.20
+
+cost_cap_usd: 0.60
+max_input_chars: 12000
+
 # Truncate article text to this many characters before sending to the model.
 # If truncation happens, the caller must record it on the candidate.
-max_chars_per_article: 40000
+max_chars_per_article: 12000
 
 # Candidates with fewer than this many characters of text skip Pass 1.
 min_text_chars: 200

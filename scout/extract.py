@@ -29,6 +29,7 @@ from typing import Any, Optional
 
 from scout.llm import BudgetExceeded, LLMCallError, LLMProvider
 from scout.log import get_logger
+from scout.evidence import evidence_in_text
 
 logger = get_logger(__name__)
 
@@ -49,7 +50,7 @@ PRECISION_FIELDS = (
     "implementation_date_precision",
 )
 
-REQUIRED_KEYS = frozenset(
+REQUIRED_KEYS_V1 = frozenset(
     {
         "policy_title",
         "short_title",
@@ -73,6 +74,16 @@ REQUIRED_KEYS = frozenset(
         "confidence",
     }
 )
+
+EXTRA_V2_KEYS = frozenset({
+    "adoption_date_evidence",
+    "implementation_basis",
+    "implementation_date_evidence",
+})
+
+# Backward-compat alias: old callers and tests that import REQUIRED_KEYS
+# keep working. The runner and _validate_* use the version-aware names above.
+REQUIRED_KEYS = REQUIRED_KEYS_V1
 
 VALID_CONFIDENCE = frozenset({"High", "Medium", "Low"})
 VALID_PRECISION = frozenset({"", "day", "month"})
@@ -108,6 +119,10 @@ class ExtractResult:
     cost_usd: float = 0.0
     truncated: bool = False
     text_chars_sent: int = 0
+    # N2-E additions:
+    input_truncated: bool = False
+    chars_sent: int = 0
+    chars_total: int = 0
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -262,20 +277,32 @@ def extract_candidate(
     validation: dict,
     llm_cfg: dict,
 ) -> ExtractResult:
-    """Run Pass 2 for one candidate that has already passed Pass 1.
-
-    Raises:
-        BudgetExceeded: propagates so the runner can stop cleanly.
-    """
+    """Run Pass 2 for one candidate that has already passed Pass 1."""
     model = getattr(provider, "model", "unknown")
     version = prompt_template.get("version", "")
 
-    truncated = False
+    chars_total = len(text or "")
     sent_text = text
-    max_chars = llm_cfg["max_chars_per_article"]
+    max_chars = (
+        llm_cfg.get("max_chars_per_article")
+        or llm_cfg.get("max_input_chars")
+        or 12000
+    )
+    input_truncated = False
     if len(sent_text) > max_chars:
-        sent_text = sent_text[:max_chars]
-        truncated = True
+        cut = sent_text[:max_chars]
+        window_start = max(0, max_chars - 200)
+        tail = cut[window_start:]
+        last_ws_offset = max(
+            tail.rfind(" "), tail.rfind("\n"),
+            tail.rfind("\t"), tail.rfind("\r"),
+        )
+        if last_ws_offset >= 0:
+            sent_text = cut[: window_start + last_ws_offset]
+        else:
+            sent_text = cut
+        input_truncated = True
+    chars_sent = len(sent_text)
 
     system, user = _assemble_prompts(
         prompt_template=prompt_template,
@@ -301,8 +328,11 @@ def extract_candidate(
             raw_json=None,
             model=model,
             prompt_version=version,
-            truncated=truncated,
-            text_chars_sent=len(sent_text),
+            truncated=input_truncated,
+            text_chars_sent=chars_sent,
+            input_truncated=input_truncated,
+            chars_sent=chars_sent,
+            chars_total=chars_total,
         )
 
     base = dict(
@@ -312,8 +342,11 @@ def extract_candidate(
         input_tokens=llm_result.input_tokens,
         output_tokens=llm_result.output_tokens,
         cost_usd=llm_result.estimated_cost,
-        truncated=truncated,
-        text_chars_sent=len(sent_text),
+        truncated=input_truncated,
+        text_chars_sent=chars_sent,
+        input_truncated=input_truncated,
+        chars_sent=chars_sent,
+        chars_total=chars_total,
     )
 
     raw = llm_result.parsed
@@ -323,7 +356,11 @@ def extract_candidate(
             raw_json=None, **base,
         )
 
-    missing = sorted(REQUIRED_KEYS - set(raw))
+    # N2-B: version-aware required keys.
+    required = REQUIRED_KEYS_V1
+    if version.startswith("pass2_v2"):
+        required = REQUIRED_KEYS_V1 | EXTRA_V2_KEYS
+    missing = sorted(required - set(raw))
     if missing:
         return ExtractResult(
             ok=False,
@@ -340,6 +377,7 @@ def extract_candidate(
         source_language=source_language,
         source_state_controlled=source_state_controlled,
         source_tier=source_tier,
+        sent_text=sent_text,  # N2-C
     )
 
     return ExtractResult(
@@ -365,6 +403,7 @@ def _validate_and_normalise(
     source_language: Optional[str],
     source_state_controlled: Optional[int],
     source_tier: Optional[str],
+    sent_text: str = ""
 ) -> tuple[dict, list[Flag], str]:
     vocab = schema["vocabularies"]
     h7 = validation["hard_rules"]["H7"]
@@ -541,6 +580,48 @@ def _validate_and_normalise(
         ))
     out["official_document_hint"] = hint
 
+    # ----- N2-C: date evidence check (v2 only) ---------------------------
+    evidence_flags: list[str] = []
+    if "adoption_date_evidence" in raw:
+        adoption_date_evidence = _as_str(raw.get("adoption_date_evidence"))
+        if out["adoption_date"] and not adoption_date_evidence:
+            evidence_flags.append("adoption_date_without_evidence")
+            out["adoption_date"] = ""
+            out["adoption_date_precision"] = ""
+        elif out["adoption_date"] and not evidence_in_text(
+            adoption_date_evidence, sent_text
+        ):
+            evidence_flags.append("adoption_date_evidence_not_verbatim")
+            out["adoption_date"] = ""
+            out["adoption_date_precision"] = ""
+
+    if "implementation_basis" in raw:
+        basis = _as_str(raw.get("implementation_basis"))
+        impl_evidence = _as_str(raw.get("implementation_date_evidence"))
+        if basis == "immediate" or basis == "not_stated":
+            out["implementation_date"] = ""
+            out["implementation_date_precision"] = ""
+        elif basis == "stated_date":
+            if out["implementation_date"] and not impl_evidence:
+                evidence_flags.append(
+                    "implementation_date_without_evidence"
+                )
+                out["implementation_date"] = ""
+                out["implementation_date_precision"] = ""
+            elif out["implementation_date"] and not evidence_in_text(
+                impl_evidence, sent_text
+            ):
+                evidence_flags.append(
+                    "implementation_date_evidence_not_verbatim"
+                )
+                out["implementation_date"] = ""
+                out["implementation_date_precision"] = ""
+        else:
+            evidence_flags.append(f"invalid_implementation_basis:{basis!r}")
+
+    if evidence_flags:
+        out["evidence_flags"] = evidence_flags
+
     # ----- soft flag S4: low-confidence source language -----------------
     lang = (source_language or "").strip().lower()
     if lang and lang in {x.lower() for x in validation["low_confidence_languages"]}:
@@ -589,20 +670,18 @@ def _compute_forced_low(
     source_tier: Optional[str],
 ) -> bool:
     codes = {f.code for f in flags}
-    # Any top-level controlled field blanked -> Low.
     for f in CONTROLLED_FIELDS:
         if f"blanked:{f}" in codes:
             return True
-    # Any sector blanked -> Low.
     if "blanked:affected_sectors" in codes:
         return True
-    # Both dates blank -> Low. Implementation blank alone is fine.
     if not out["adoption_date"] and not out["implementation_date"]:
         return True
-    # Missing organization (issuing authority) -> Low.
     if not out["organization"]:
         return True
-    # State-controlled source outside tier 1 -> Low.
     if source_state_controlled and source_tier != "1":
+        return True
+    # N2-C: any evidence failure forces Low.
+    if out.get("evidence_flags"):
         return True
     return False

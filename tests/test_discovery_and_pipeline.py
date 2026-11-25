@@ -897,12 +897,15 @@ def test_prefilter_undated_gazette_source_is_kept() -> None:
 
 
 def test_prefilter_undated_non_gazette_dropped() -> None:
+    """N1: Tier 1 undated non-gazette is now KEPT. To preserve this test's
+    intent, exercise the same behaviour at Tier 2 where the gazette-type
+    gate still decides."""
     cand = Candidate(1, "https://x.gov/a", "decree", None, "rss")
     decisions = prefilter(
         [cand],
         existing_canonical_urls=set(),
         sources_by_id={
-            1: {"tier": "1", "type": "Government Ministry", "flags": ""},
+            1: {"tier": "2", "type": "Government Ministry", "flags": ""},
         },
         policy_words={"decree"},
         lookback_days=14,
@@ -933,13 +936,15 @@ def test_prefilter_gazette_keyword_whole_word_positive() -> None:
 
 
 def test_prefilter_gazette_keyword_whole_word_negative() -> None:
-    """'paralegal' does not match the whole word 'legal'."""
+    """'paralegal' does not match the whole word 'legal'.
+    N1: Tier 1 undated is kept regardless of source type, so exercise the
+    whole-word rule at Tier 2, where the gazette-type gate still applies."""
     cand = Candidate(1, "https://x.gov/a", "decree", None, "rss")
     decisions = prefilter(
         [cand],
         existing_canonical_urls=set(),
         sources_by_id={
-            1: {"tier": "1", "type": "Paralegal Services", "flags": ""},
+            1: {"tier": "2", "type": "Paralegal Services", "flags": ""},
         },
         policy_words={"decree"},
         lookback_days=14,
@@ -1126,8 +1131,10 @@ def test_detect_untrustworthy_date_sources_dates_vary() -> None:
 
 
 def test_prefilter_same_date_flood_treated_as_undated() -> None:
-    """25 same-dated candidates from a non-gazette source -> all dropped as
-    undated_not_gazette when the source is marked untrustworthy."""
+    """25 same-dated candidates from one source are detected as a flood.
+    N1: the flood nulls the date for GATING only. Because the source is
+    Tier 1, the candidates are now KEPT, and the original date is preserved
+    on the stored candidate (not overwritten with 'unknown')."""
     from scout.pipeline import _detect_untrustworthy_date_sources
     candidates = [
         Candidate(1, f"https://x.gov/{i}", "decree", "2026-11-17", "rss")
@@ -1153,7 +1160,11 @@ def test_prefilter_same_date_flood_treated_as_undated() -> None:
             "gazette", "legislative", "legislation", "legal", "regulatory",
         ),
     )
-    assert all(d.reason == REASON_UNDATED_NOT_GAZETTE for d in decisions)
+    # N1: Tier 1 + flood-nulled date = kept, original date preserved.
+    assert all(d.keep for d in decisions)
+    assert all(d.candidate.published_at == "2026-11-17" for d in decisions)
+    # And the 25 fit comfortably under the per-source undated cap (40).
+    assert len(decisions) == 25
 
 
 # ===========================================================================
@@ -1539,8 +1550,9 @@ def test_pipeline_two_runs_same_feed_row_count_stable_kept_case(
 def test_pipeline_reports_undated_drop_reason(
     tmp_path: Path, fake_http, monkeypatch
 ) -> None:
-    """Non-gazette source with 2 undated RSS items -> both dropped as
-    undated_not_gazette and counted in the report, nothing persisted."""
+    """Non-gazette Tier 2 source with 2 undated RSS items -> both dropped
+    as undated_not_gazette and counted in the report, nothing persisted.
+    (N1 keeps undated Tier 1, so this test now runs at Tier 2.)"""
     feed_url = "https://example.gov.bn/feed.xml"
     fake_http[_robots_none().url] = _robots_none()
     fake_http[feed_url] = FakeResponse(
@@ -1559,7 +1571,7 @@ def test_pipeline_reports_undated_drop_reason(
         db.insert("sources", {
             "name": "GovMinistry", "url": "https://example.gov.bn/",
             "method": "rss", "feed_url": feed_url,
-            "tier": "1", "country": "Brunei",
+            "tier": "2", "country": "Brunei",
             "type": "Government Ministry", "flags": "",
         })
         summary = pipeline_mod.run_scout(
@@ -1568,6 +1580,7 @@ def test_pipeline_reports_undated_drop_reason(
         rows = db.query("SELECT stage FROM candidates")
 
     assert summary.totals["undated_not_gazette"] == 2
+    assert summary.totals["kept_undated"] == 0
     assert len(rows) == 0
 
 
@@ -1598,10 +1611,17 @@ def test_pipeline_over_source_cap_not_persisted_and_capped(
         )
 
     import scout.pipeline as pipeline_mod_local
+    # N1: raise the undated Tier 1 cap so this test still exercises
+    # per_source_cap (gate 11) in isolation. With the default 40, the N1
+    # cap would fire first and gate 11 would never decide.
     monkeypatch.setattr(
         pipeline_mod_local,
         "get_settings",
-        lambda: {"max_requests_per_run": 500, "lookback_days": 14},
+        lambda: {
+            "max_requests_per_run": 500,
+            "lookback_days": 14,
+            "undated_tier1_cap_per_source": 100,
+        },
     )
 
     with Database(tmp_path / "codex.db") as db:

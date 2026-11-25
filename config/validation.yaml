@@ -1,37 +1,207 @@
-# Validation configuration for Codex Scout. Loaded at runtime by scout/validate.py.
+# Validation configuration for Codex Scout.
+# Read by:
+#   - scout/extract.py   (legacy keys: assessment_words, low_confidence_languages,
+#                         hard_rules.H7.max_*, hard_rules.H4.window_start)
+#   - scout/validate.py  (new validator keys; legacy keys are normalised on load)
+# Do NOT delete the legacy blocks until extract.py is migrated to the validator
+# names. The two shapes coexist on purpose.
 
-learning_mode: true
+# ---------------------------------------------------------------------------
+# Validator keys (scout/validate.py)
+# ---------------------------------------------------------------------------
 
-# Words that make the Executive Summary "assessment language" (soft flag S2).
+learning_mode:
+  enabled: true          # H2 unknown domain is a SOFT flag while true; hard when false.
+  note: "Matthew turns this off when the registry is mature. Record the started/ended dates by hand."
+  started: null  # set to the date the editor begins approving rows
+  ended: null
+
+# For tests only. When set to "YYYY-MM-DD", overrides date.today() in H5.
+# Leave null in normal use.
+today_override: null
+
+# Policy window start (H4).
+window_start: "2026-01-01"
+
+# Title / summary / keyword thresholds.
+title_max_words: 15
+short_title_max_words: 7
+summary_min_sentences: 3
+summary_max_sentences: 5
+keywords_min: 3
+keywords_max: 5
+
+sentence_abbreviations:
+  - "No."
+  - "Nos."
+  - "Art."
+  - "Dr."
+  - "Mr."
+  - "Ms."
+  - "Mrs."
+  - "St."
+  - "Co."
+  - "Ltd."
+  - "Inc."
+  - "Hon."
+  - "Pty."
+  - "Corp."
+
+# S2: assessment / praise language. Case-insensitive, whole-word, in the
+# Executive Summary only.
+#
+# NOTE: extract.py also injects this same list into the Pass 2 prompt
+# ("NO assessment words: ..."). Adding words here ALSO asks the LLM to avoid
+# them. Edit with care; revert here if you don't want that.
 assessment_words:
+  # Spec list:
+  - strengthen
   - strengthens
   - strengthened
+  - strengthening
   - landmark
   - historic
+  - groundbreaking
+  - pioneering
+  - bold
+  - ambitious
+  - robust
+  - crucial
+  - vital
+  - significant
+  - significantly
+  - important
+  - remarkable
+  - transformative
+  - sweeping
+  # Carried over from the previous config so existing behaviour is not
+  # silently dropped:
   - historical
   - revolutionary
-  - groundbreaking
   - unprecedented
   - pivotal
   - monumental
-  - bold
-  - ambitious
-  - crucial
   - critical
-  - vital
 
-# Flags that mark a source as unofficial for the purpose of hard rule H2.
+# S1 stays silent until this many rows have been approved.
+s1_min_approved_rows: 20
+
+# S4 low-resource source languages. Both keys hold the same list.
+# `low_confidence_languages` is the legacy name read by scout/extract.py;
+# `low_resource_languages` is the validator name. Keep them in sync.
+low_resource_languages: [km, lo, my, tet]
+low_confidence_languages: [km, lo, my, tet]
+
+# H2: bare hosts that are NEVER official, even with a learning-mode pass.
+known_unofficial_domains:
+  - thuvienphapluat.vn
+  - lawphil.net
+  - facebook.com
+  - x.com
+  - twitter.com
+  - youtube.com
+  - wikipedia.org
+
+# Rule registry (read by validate.py; each rule is hard or soft).
+rules:
+  H1:
+    kind: hard
+    enabled: true
+    message: "Country, Region, Pillar, Domain, Instrument Type and every Affected Sector must match the registry vocabulary exactly. Near-misses are reported, never corrected."
+  H2:
+    kind: hard
+    enabled: true
+    message: "The Official Source URL must be a government page on an official domain, or an override reason must be recorded. News sites and known unofficial databases are always blocked."
+  H3:
+    kind: hard
+    enabled: true
+    message: "Adoption evidence must be present AND mechanically verified against the fetched source text. An unverified quote is treated as missing."
+  H4:
+    kind: hard
+    enabled: true
+    message: "The implementation date (or the adoption date when implementation is immediate, not stated, or blank) must be on or after 2026-01-01."
+  H5:
+    kind: hard
+    enabled: true
+    message: "Dates must be real calendar dates in YYYY-MM-DD form; adoption cannot be after implementation, and cannot be in the future."
+  H6:
+    kind: hard
+    enabled: true
+    message: "Exactly one Pillar, one Domain and one Instrument Type are required. Lists, comma-joined values and blanks are blocked."
+  H7:
+    kind: hard
+    enabled: true
+    message: "Policy Title must be 15 words or fewer, Short Title 7 words or fewer, and the Executive Summary must be 3 to 5 sentences with no line breaks."
+  S1:
+    kind: soft
+    enabled: true
+    message: "This Pillar and Domain have not been paired in any approved row yet. Check that the pairing is intended."
+  S2:
+    kind: soft
+    enabled: true
+    message: "The Executive Summary contains assessment or praise language. Summaries should state facts only."
+  S3:
+    kind: soft
+    enabled: true
+    message: "The source is state-controlled and this row is not corroborated by an independent source. Read it with extra care."
+  S4:
+    kind: soft
+    enabled: true
+    message: "The source language is a low-resource language; translation may be partial. Check the extracted values against the original."
+  S5:
+    kind: soft
+    enabled: true
+    message: "The extractor's own confidence in the Instrument Type is Low. Verify the Instrument Type by hand."
+  S6:
+    kind: soft
+    enabled: true
+    message: "Keywords should be between 3 and 5 comma-separated tags, with no hashtags."
+  S7:
+    kind: soft
+    enabled: true
+    message: "The source host is not yet on the official-domain list. If this source is trusted, admit the host to the registry."
+
+# field_map: validator row field -> real JSON key from pass1_v2 / pass2_v2.
+# Read by scout/validate_adapter.py. Do not invent keys.
+field_map:
+  # Pass 2 — validated fields live under pass2_json["extracted"].
+  policy_title: "pass2.extracted.policy_title"
+  short_title: "pass2.extracted.short_title"
+  country: "pass2.extracted.country"
+  region: "pass2.extracted.region"
+  organization: "pass2.extracted.organization"
+  pillar: "pass2.extracted.editorial_pillar"
+  domain: "pass2.extracted.domain"
+  instrument_type: "pass2.extracted.instrument_type"
+  instrument_type_confidence: "pass2.extracted.instrument_type_confidence"
+  affected_sectors: "pass2.extracted.affected_sectors"
+  adoption_date: "pass2.extracted.adoption_date"
+  implementation_date: "pass2.extracted.implementation_date"
+  executive_summary: "pass2.extracted.executive_summary"
+  keywords: "pass2.extracted.keywords"
+  pillar_reason: "pass2.extracted.pillar_reason"
+  confidence: "pass2.extracted.confidence"
+  # Pass 2 — only in the raw LLM output, never copied to "extracted":
+  implementation_basis: "pass2.raw_json.implementation_basis"
+  # Pass 1 — raw LLM output, nested under raw_json:
+  adoption_evidence: "pass1.raw_json.adoption_evidence"
+  # Computed by the adapter (never read from JSON):
+  adoption_evidence_verified: "<derived: pass1.raw_json.evidence_check.adoption == 'passed'>"
+  official_source_url: "<derived from candidate + source tier>"
+  override_reason: "<not stored yet; blank>"
+  source_language: "<derived: candidate.language or source.language>"
+  source_tier: "<derived: sources.tier>"
+  state_controlled: "<derived: sources.state_controlled>"
+  corroborated: "<not stored yet; default false>"
+
+# ---------------------------------------------------------------------------
+# Legacy blocks (read by scout/extract.py). Kept verbatim so Pass 2 still runs.
+# ---------------------------------------------------------------------------
+
 unofficial_flags:
   - commercial_database
   - mirror
   - state_news_agency
-
-# Low-confidence languages for soft flag S4.
-low_confidence_languages:
-  - km
-  - lo
-  - my
-  - tet
 
 hard_rules:
   H1:
@@ -54,13 +224,13 @@ hard_rules:
     summary_min_sentences: 3
     summary_max_sentences: 5
   H8:
-    description: "Event is not a duplicate of a pending, approved or exported event."
+    description: "Event is not a duplicate of a pending, approved or exported event. NOT IMPLEMENTED in validate.py — the editor handles duplicates by hand."
 
 soft_rules:
   S1:
     description: "Pillar+Domain pairing never seen in an approved row."
   S2:
-    description: "Summary contains assessment language or an unsupported claim."
+    description: "Summary contains assessment language."
   S3:
     description: "State-controlled source and uncorroborated."
   S4:

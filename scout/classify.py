@@ -26,6 +26,7 @@ from typing import Any, Optional
 
 from scout.llm import BudgetExceeded, LLMCallError, LLMProvider
 from scout.log import get_logger
+from scout.evidence import evidence_in_text
 
 logger = get_logger(__name__)
 
@@ -64,6 +65,11 @@ class Pass1Result:
     text_chars_sent: int = 0
     evidence_verified: bool = False
     confidence: str = ""
+    # N2-E additions:
+    input_truncated: bool = False
+    chars_sent: int = 0
+    chars_total: int = 0
+    date_unknown: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -163,11 +169,7 @@ def classify_candidate(
     rubrics: dict,
     llm_cfg: dict,
 ) -> Pass1Result:
-    """Run Pass 1 for one candidate. Never writes to the database.
-
-    Raises:
-        BudgetExceeded: propagates so the runner can stop the run cleanly.
-    """
+    """Run Pass 1 for one candidate. Never writes to the database."""
     model = getattr(provider, "model", "unknown")
     version = prompt_template.get("version", "")
 
@@ -178,12 +180,28 @@ def classify_candidate(
     if text is None or len(text.strip()) < llm_cfg["min_text_chars"]:
         return _skip(candidate_id, model, version, "skip_text_too_short")
 
-    truncated = False
+    chars_total = len(text)
     sent_text = text
-    max_chars = llm_cfg["max_chars_per_article"]
+    max_chars = (
+        llm_cfg.get("max_chars_per_article")
+        or llm_cfg.get("max_input_chars")
+        or 12000
+    )
+    input_truncated = False
     if len(sent_text) > max_chars:
-        sent_text = sent_text[:max_chars]
-        truncated = True
+        cut = sent_text[:max_chars]
+        window_start = max(0, max_chars - 200)
+        tail = cut[window_start:]
+        last_ws_offset = max(
+            tail.rfind(" "), tail.rfind("\n"),
+            tail.rfind("\t"), tail.rfind("\r"),
+        )
+        if last_ws_offset >= 0:
+            sent_text = cut[: window_start + last_ws_offset]
+        else:
+            sent_text = cut
+        input_truncated = True
+    chars_sent = len(sent_text)
 
     system = _substitute(
         prompt_template["system"],
@@ -194,7 +212,6 @@ def classify_candidate(
             "adoption_test": (rubrics.get("adoption_test") or "").strip(),
         },
     )
-    # Article text substituted LAST so braces inside it are never expanded.
     user = _substitute(prompt_template["user"], {"article_text": sent_text})
 
     try:
@@ -212,8 +229,11 @@ def classify_candidate(
             raw_json=None,
             model=model,
             prompt_version=version,
-            text_chars_sent=len(sent_text),
-            truncated=truncated,
+            text_chars_sent=chars_sent,
+            truncated=input_truncated,
+            input_truncated=input_truncated,
+            chars_sent=chars_sent,
+            chars_total=chars_total,
         )
 
     base = dict(
@@ -223,8 +243,11 @@ def classify_candidate(
         input_tokens=llm_result.input_tokens,
         output_tokens=llm_result.output_tokens,
         cost_usd=llm_result.estimated_cost,
-        truncated=truncated,
-        text_chars_sent=len(sent_text),
+        truncated=input_truncated,
+        text_chars_sent=chars_sent,
+        input_truncated=input_truncated,
+        chars_sent=chars_sent,
+        chars_total=chars_total,
     )
 
     data = llm_result.parsed
@@ -244,28 +267,30 @@ def classify_candidate(
 
     in_scope = _as_bool(data.get("in_scope_country"))
     is_adopted = _as_bool(data.get("is_adopted_instrument"))
-    temporal_ok = _as_bool(data.get("temporal_ok"))
+    temporal_ok_raw = data.get("temporal_ok")
+    temporal_ok = _as_bool(temporal_ok_raw)
+    # FIX A: a missing/null temporal_ok means "date unknown" (allowed).
+    # A non-null value that _as_bool cannot parse is malformed.
+    temporal_malformed = temporal_ok_raw is not None and temporal_ok is None
+    date_unknown = temporal_ok is None
 
-    if in_scope is None or is_adopted is None or temporal_ok is None:
+    if in_scope is None or is_adopted is None or temporal_malformed:
         return Pass1Result(
-            passed=False,
-            reason="malformed_json_type",
-            raw_json=data,
-            **base,
+            passed=False, reason="malformed_json_type",
+            raw_json=data, **base,
         )
 
     criteria = _as_int_list(data.get("criteria_met"))
     if criteria is None:
         return Pass1Result(
-            passed=False,
-            reason="malformed_json_criteria",
-            raw_json=data,
-            **base,
+            passed=False, reason="malformed_json_criteria",
+            raw_json=data, **base,
         )
 
     evidence = _as_str_or_none(data.get("adoption_evidence")) or ""
     exclusion = _as_str_or_none(data.get("exclusion_triggered"))
-    evidence_verified = bool(evidence) and _norm(evidence) in _norm(text)
+    # N2-C: mechanical verbatim check on the sent text.
+    evidence_verified = evidence_in_text(evidence, sent_text)
 
     confidence = _as_str_or_none(data.get("confidence")) or ""
     if confidence not in VALID_CONFIDENCE:
@@ -278,21 +303,33 @@ def classify_candidate(
     elif not evidence:
         passed, reason = False, "no_adoption_evidence"
     elif not evidence_verified:
-        passed, reason = False, "adoption_evidence_not_found"
+        passed, reason = False, "adoption_evidence_not_verbatim"
     elif exclusion:
         passed, reason = False, f"exclusion_triggered:{exclusion}"
-    elif not temporal_ok:
+    elif temporal_ok is False:
         passed, reason = False, "temporal_not_ok"
     elif len(criteria) == 0:
         passed, reason = False, "no_criteria_met"
     else:
         passed, reason = True, "passed"
 
+    # N2-C: attach evidence_check and pipeline_verdict to the stored JSON.
+    stored = dict(data)
+    stored["evidence_check"] = {
+        "adoption": "passed" if evidence_verified else "failed"
+    }
+    stored["pipeline_verdict"] = {
+        "passed": passed,
+        "reason": reason,
+        "date_unknown": date_unknown,
+    }
+
     return Pass1Result(
         passed=passed,
         reason=reason,
-        raw_json=data,
+        raw_json=stored,
         evidence_verified=evidence_verified,
         confidence=confidence,
+        date_unknown=date_unknown,
         **base,
     )

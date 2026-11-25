@@ -46,3 +46,7 @@ data/sources_raw_BACKUP_*.csv
 # Temporary handoff artifacts
 handoff_output.md
 part_*
+*.bak
+review_list.csv
+data/something.csv
+data/codex.db.bak*

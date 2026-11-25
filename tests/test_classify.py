@@ -29,7 +29,6 @@ from scout.llm import (
     MockProvider,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -254,7 +253,8 @@ def test_evidence_not_in_text(long_text, schema, rubrics, prompt_template, llm_c
         prompt_template=prompt_template, llm_cfg=llm_cfg,
     )
     assert result.passed is False
-    assert result.reason == "adoption_evidence_not_found"
+    # N2-C: reason string changed.
+    assert result.reason == "adoption_evidence_not_verbatim"
     assert result.evidence_verified is False
 
 
@@ -467,14 +467,16 @@ def test_long_text_is_truncated(
 ):
     cfg = dict(llm_cfg)
     cfg["max_chars_per_article"] = 300
-    big_text = "A " * 500 + EVIDENCE  # well over 300 chars
+    big_text = "A " * 500 + EVIDENCE
     result, provider = _run(
         text=big_text, payload=_ok_json(adoption_evidence="A A A"),
         schema=schema, rubrics=rubrics,
         prompt_template=prompt_template, llm_cfg=cfg,
     )
     assert result.truncated is True
-    assert result.text_chars_sent == 300
+    # N2-E: whitespace cut means chars_sent may be < 300.
+    assert result.text_chars_sent <= 300
+    assert result.text_chars_sent > 0
 
 
 def test_short_text_is_not_truncated(

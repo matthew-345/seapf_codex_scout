@@ -1,0 +1,419 @@
+================================================================================
+CANDIDATE 875
+================================================================================
+URL:   https://www.tax.gov.kh/kh/news-feed
+TITLE: 
+
+--- PASS 1 ---
+Adoption sentence:
+  សេចក្តីប្រកាសព័ត៌មាន ស្តីពីការចុះហត្ថលេខាលើកិច្ចព្រមព្រៀងរវាងរាជរដ្ឋាភិបាលនៃព្រះរាជាណាចក្រកម្ពុជា និងរដ្ឋាបាលនៃសាធារណរដ្ឋបារាំង ស្តីពីការលុបបំបាត់ការយកពន្ធត្រួតគ្នាពាក់ព័ន្ទនឹងពន្ធលើប្រាក់ចំណូល និងការបង្ការការគេចវេះពន្ធនិងការចៀសវាងពន្ធ
+  criteria_met: [4, 5]
+  rationale: The document announces the signing of a Cambodia-France agreement on eliminating double taxation and preventing tax evasion, a cross-border tax instrument affecting obligations, though no explicit date is given.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Press release on signing of Cambodia-France double taxation agreement
+  short_title: CambodiaFranceDTA
+  country: Cambodia
+  region: Southeast Asia
+  organization: Royal Government of Cambodia, Government of the French Republic
+  editorial_pillar: Economics
+  domain: Finance & Fiscal Policy
+  instrument_type: Trade Agreement
+  affected_sectors: ['Finance & Insurance', 'Public Administration']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: The document is a press release announcing the signing of an agreement between the Royal Government of Cambodia and the Government of the French Republic. The agreement concerns the elimination of double taxation with respect to taxes on income and the prevention of tax evasion and tax avoidance. The text does not state a signing date or an implementation date. The document also lists unrelated tax filing and payment deadline notices for 2026.
+  keywords: Cambodia, France, double taxation, tax evasion, ពន្ធលើប្រាក់ចំណូល
+  confidence: Low
+
+================================================================================
+CANDIDATE 876
+================================================================================
+URL:   https://www.tax.gov.kh/en/news-feed
+TITLE: 
+
+--- PASS 1 ---
+Adoption sentence:
+  Press release on the Signing of the Agreement between the Government of the Kingdom of Cambodia and the Government of the French Republic for the Elimination of Double Taxation with Respect to Taxes on Income and Prevention of Tax Evasion and Avoidance
+  criteria_met: [4, 5]
+  rationale: The document references the signing of a bilateral double-taxation agreement between Cambodia and France, a cross-border tax instrument affecting obligations, though the text provides no explicit date for the signing.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Agreement between Cambodia and France for the Elimination of Double Taxation
+  short_title: Cambodia-France Tax Agreement
+  country: Cambodia
+  region: Southeast Asia
+  organization: Government of the Kingdom of Cambodia, Government of the French Republic
+  editorial_pillar: Economics
+  domain: Finance & Fiscal Policy
+  instrument_type: Trade Agreement
+  affected_sectors: ['Finance & Insurance']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: The document is a press release on the signing of an agreement between the Government of the Kingdom of Cambodia and the Government of the French Republic. The agreement concerns the elimination of double taxation with respect to taxes on income and the prevention of tax evasion and avoidance. The text does not state the date of signing or further terms of the agreement. The document also lists tax filing deadlines, including the 2026 Tax on Means of Transport and monthly-annual tax returns.
+  keywords: double taxation, Cambodia, France, tax evasion, income tax
+  confidence: Low
+
+================================================================================
+CANDIDATE 885
+================================================================================
+URL:   https://www.tax.gov.kh/kh/prakas
+TITLE: 
+
+--- PASS 1 ---
+Adoption sentence:
+  | 1 | ៧១៥ សហវ.ប្រក.អពដ | ២០ តុលា ២០២៦ | ប្រកាស ស្តីពីការព្យួរទុកការអនុវត្តអាករលើតម្លៃបន្ថែមចំពោះសេវាសាកយានយន្តអគ្គិសនី | KH | សុពលភាព |
+  criteria_met: [5]
+  rationale: The document lists a Cambodian Ministry of Economy and Finance Prakas (No. 715, dated 20 October 2026) suspending VAT on electric vehicle charging services, an adopted tax measure altering obligations.
+
+--- PASS 2 (extracted event) ---
+  policy_title: List of tax declarations issued by the General Department of Taxation
+  short_title: CambodiaTaxDeclarations
+  country: Cambodia
+  region: Southeast Asia
+  organization: General Department of Taxation (អគ្គនាយកដ្ឋានពន្ធដារ)
+  editorial_pillar: Economics
+  domain: Finance & Fiscal Policy
+  instrument_type: Regulation/Regulatory Change
+  affected_sectors: ['Finance & Insurance', 'Tourism & Hospitality', 'Agriculture', 'Transport & Logistics', 'Manufacturing']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: The document is a list of twenty tax declarations (ប្រកាស) issued by the General Department of Taxation of Cambodia, each with a reference number and date. The declarations cover topics including value-added tax on electric vehicle charging services, tax debt liability for business transfers, tax incentives for tourism enterprises in Siem Reap, capital gains tax, income tax, stamp tax, property tax, unused land tax, and special tax on cement. Most entries are marked as valid (សុពលភាព), while one entry is marked as repealed (និរាករណ៍). The listed dates range from 19 September 2024 to 20 October 2026.
+  keywords: ប្រកាស, ពន្ធដារ, អគ្គនាយកដ្ឋានពន្ធដារ, tax declaration, tax incentives
+  confidence: Low
+
+================================================================================
+CANDIDATE 886
+================================================================================
+URL:   https://www.tax.gov.kh/en/prakas
+TITLE: 
+
+--- PASS 1 ---
+Adoption sentence:
+  | 1 | 715 MEF.Prk.GDT | October 20, 2026 | Prakas on Suspension of Value Added Tax (VAT) on Electric Vehicle Charging Services | KH | Valid |
+  criteria_met: [5]
+  rationale: The document lists a Cambodian Ministry of Economy and Finance Prakas dated October 20, 2026 suspending VAT on electric vehicle charging services, a tax obligation alteration adopted on or after 2026-01-01.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Prakas on Suspension of Value Added Tax on Electric Vehicle Charging Services
+  short_title: Cambodia EV VAT Suspension
+  country: Cambodia
+  region: Southeast Asia
+  organization: Ministry of Economy and Finance, General Department of Taxation
+  editorial_pillar: Economics
+  domain: Finance & Fiscal Policy
+  instrument_type: Regulation/Regulatory Change
+  affected_sectors: ['Energy', 'Finance & Insurance']
+  adoption_date: 2026-10-20
+  implementation_date: 
+  executive_summary: The Ministry of Economy and Finance of Cambodia issued Prakas No. 715 MEF.Prk.GDT dated October 20, 2026, on the suspension of value added tax on electric vehicle charging services. The document is listed as valid. The measure concerns VAT treatment of electric vehicle charging services. The text does not state further details on scope or affected parties.
+  keywords: Prakas, VAT suspension, electric vehicle charging, Cambodia, MEF.Prk.GDT
+  confidence: Medium
+
+================================================================================
+CANDIDATE 21736
+================================================================================
+URL:   https://pressocm.gov.kh/archives/128128
+TITLE: កម្ពុជា-បារាំង ឯកភាពពង្រឹង និងពង្រីកកិច្ចសហប្រតិបត្តិការឱ្យកាន់តែស៊ីជម្រៅ
+
+--- PASS 1 ---
+Adoption sentence:
+  ក្នុងឱកាសនៃទស្សនកិច្ចផ្លូវរដ្ឋនេះ, ឯកសារកិច្ចសហប្រតិបត្តិការសរុបចំនួន ២៩ ត្រូវបានចុះហត្ថលេខា បន្ថែមលើសេចក្តីប្រកាសនយោបាយរួម។
+  criteria_met: [4]
+  rationale: The document reports that 29 cooperation documents were signed between Cambodia and France during a state visit in November 2026, constituting adopted cross-border instruments, though the text gives no substantive policy detail.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Cambodia-France Bilateral Cooperation Documents Signed During State Visit
+  short_title: CambodiaFrance29
+  country: Cambodia
+  region: Southeast Asia
+  organization: Prime Minister of the Kingdom of Cambodia, President of the French Republic
+  editorial_pillar: Power & Geopolitics
+  domain: Foreign Policy & Regional Integration
+  instrument_type: Trade Agreement
+  affected_sectors: ['Trade', 'Energy', 'Healthcare & Public Health', 'Education & Research', 'Agriculture', 'Defense & Security']
+  adoption_date: 2026-11-15
+  implementation_date: 
+  executive_summary: On 15 November 2026 at the Peace Palace, Cambodian Prime Minister Hun Manet held bilateral working discussions with French President Emmanuel Macron during Macron's state visit to Cambodia for the 20th Francophonie Summit, held from 14 to 16 November 2026. The two leaders discussed expanding cooperation in economy, trade and investment, security and national defence, energy, health, education, science and technology, artificial intelligence, culture and agriculture. They affirmed shared commitment to multilateralism, the UN Charter, international law and peaceful dispute resolution. On the Cambodia-Thailand border situation, the Cambodian side restated its commitment to peaceful solutions based on international law and existing agreements. During the visit, 29 cooperation documents were signed in addition to a joint political declaration.
+  keywords: Cambodia, France, state visit, Francophonie Summit, bilateral cooperation
+  confidence: Low
+
+================================================================================
+CANDIDATE 21776
+================================================================================
+URL:   https://gov.fm/10192-2/
+TITLE: President Simina Acts on Measures Passed by the 24th Congress During Its Fifth Regular Session
+
+--- PASS 1 ---
+Adoption sentence:
+  His Excellency Wesley W. Simina, President of the Federated States of Micronesia (FSM), has completed action on measures transmitted by the 24th FSM Congress following its Fifth Regular Session, signing into law legislations aimed at supporting infrastructure development, public services, economic and social programs, government operations, and national development priorities throughout the FSM.
+  criteria_met: [2, 5]
+  rationale: President Simina signed into law multiple measures including the FY2027 National Budget, a $2.1 million appropriation, and a constitutional amendment proposal, constituting adopted instruments with substantial resource allocation and rights/obligations changes.
+
+--- PASS 2 (extracted event) ---
+  policy_title: FSM President Signs FY2027 Budget and Related Legislation
+  short_title: FSM FY2027 Budget
+  country: Micronesia
+  region: Pacific
+  organization: President of the Federated States of Micronesia, 24th FSM Congress
+  editorial_pillar: Economics
+  domain: Finance & Fiscal Policy
+  instrument_type: Budget / Fiscal Measure
+  affected_sectors: ['Public Administration', 'Social Protection & Welfare', 'Education & Research', 'Construction & Infrastructure', 'Transport & Logistics', 'Water & Sanitation']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: President Wesley W. Simina of the Federated States of Micronesia completed action on measures transmitted by the 24th FSM Congress after its Fifth Regular Session. The measures signed include the Fiscal Year 2027 National Budget, which provides the funding framework for government operations and public services. The President also approved $2.1 million in appropriations for public projects and social programs across Yap, Chuuk, Pohnpei, and Kosrae, and funding for the COM-FSM Endowment Fund. Other enacted measures extended lapse dates and modified project purposes or allottees, lifted the statutory freeze on annual salary step increases for Public Service System employees, and proposed a constitutional amendment for six-year terms for FSM Supreme Court Justices to be submitted to voters in a national referendum. Legislation aligning jurisdictional provisions on land cases and amending election laws on voter residency requirements was also enacted.
+  keywords: FSM Congress, FY2027 National Budget, COM-FSM Endowment Fund, constitutional amendment, public service salary step increases
+  confidence: Low
+
+================================================================================
+CANDIDATE 26967
+================================================================================
+URL:   https://setkab.go.id/presiden-prabowo-prihatin-atas-dugaan-penyadapan-terhadap-kepala-negara-dan-sejumlah-tokoh/
+TITLE: Presiden Prabowo Prihatin atas Dugaan Penyadapan terhadap Kepala Negara dan Sejumlah Tokoh
+
+--- PASS 1 ---
+Adoption sentence:
+  “Bapak Presiden telah mengambil keputusan dan telah menandatangani keputusan Presiden berkenaan dengan pemberhentian Saudara Listyo Sigit Prabowo dalam kapasitas beliau sebagai Kepala Staf Kepresidenan,” ungkapnya.
+  criteria_met: [3]
+  rationale: President Prabowo signed a Presidential Decree dismissing the Chief of Presidential Staff and appointed an acting replacement, an institutional personnel action dated 4 November 2026.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Presidential Decree Dismissing the Presidential Chief of Staff
+  short_title: IndonesiaKSPDismissal
+  country: Indonesia
+  region: Southeast Asia
+  organization: President of the Republic of Indonesia, Ministry of State Secretariat
+  editorial_pillar: Power & Geopolitics
+  domain: Governance & Public Administration
+  instrument_type: Executive Order / Decree
+  affected_sectors: ['Public Administration', 'Defense & Security']
+  adoption_date: 2026-11-04
+  implementation_date: 
+  executive_summary: President Prabowo Subianto signed a Presidential Decree dismissing Listyo Sigit Prabowo from his position as Presidential Chief of Staff, as announced by State Secretary Prasetyo Hadi in Jakarta on Wednesday, 4 November 2026. The decision followed alleged wiretapping, deletion of electronic evidence and illegal access targeting the Head of State and several leaders and figures, which the government said may amount to subversion and endanger state interests and the safety of state leaders. The President appointed Lieutenant General Aryo Windutomo as Acting Presidential Chief of Staff to fill the vacancy. The government said it had coordinated with the National Police Chief to keep police services running and stated that wiretapping mechanisms are regulated by law.
+  keywords: penyadapan, Kepala Staf Kepresidenan, Keputusan Presiden, pemberhentian, Prabowo
+  confidence: High
+
+================================================================================
+CANDIDATE 27057
+================================================================================
+URL:   https://www.kemendag.go.id/berita/siaran-pers/kemendag-perkuat-penerapan-standar-teknis-karet-alam-melalui-permendag-26-tahun-2026
+TITLE: Kemendag Perkuat Penerapan Standar Teknis Karet Alam melalui Permendag 26 Tahun 2026
+
+--- PASS 1 ---
+Adoption sentence:
+  Kementerian Perdagangan melalui Direktorat Jenderal Perlindungan Konsumen dan Tertib Niaga (PKTN) menyosialisasikan Peraturan Menteri Perdagangan (Permendag) Nomor 26 Tahun 2026 tentang Perubahan atas Permendag Nomor 1 Tahun 2026 tentang Ketentuan Karet Alam Spesifikasi Teknis yang Akan Diekspor secara daring pada Kamis (12/11).
+  criteria_met: [5]
+  rationale: Permendag No. 26 of 2026 amends export requirements for natural rubber (TPP SIR codes, LoC for China exports, sample/exhibition allocations), altering market access obligations for exporters.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Regulation Amending Technical Specifications for Natural Rubber Exports
+  short_title: Indonesia Natural Rubber Export Standards
+  country: Indonesia
+  region: Southeast Asia
+  organization: Ministry of Trade, Directorate General of Consumer Protection and Trade Order (PKTN)
+  editorial_pillar: Economics
+  domain: Trade & Investment
+  instrument_type: Regulation/Regulatory Change
+  affected_sectors: ['Trade', 'Agriculture']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: The Indonesian Ministry of Trade issued Minister of Trade Regulation Number 26 of 2026, amending Regulation Number 1 of 2026 on technical specifications for natural rubber to be exported. The regulation makes three main changes: rules on reusing the Standard Indonesian Rubber Producer Identification Mark (TPP SIR) after ownership changes from company separation and on extending TPP SIR validity; procedures for issuing a Letter of Confirmation (LoC) as a supporting document for natural rubber exports to the People's Republic of China; and provisions on export quantities for samples and exhibitions. The ministry socialized the regulation online on Thursday, 12 November, with 181 participants including ministries, GAPKINDO, exporter-producers and conformity assessment bodies. The regulation affects natural rubber exporter-producers and related stakeholders.
+  keywords: Permendag 26 Tahun 2026, karet alam, TPP SIR, Letter of Confirmation, ekspor
+  confidence: Low
+
+================================================================================
+CANDIDATE 28862
+================================================================================
+URL:   https://www.pmnec.gov.pg/pm-marape-announces-open-public-tender-for-png-powers-18-b-and-c-centres-encourages-provincial-ownership/
+TITLE: PM Marape announces open public tender for PNG Power’s 18 B and C centres, encourages provincial ownership
+
+--- PASS 1 ---
+Adoption sentence:
+  The decision, approved under NEC Decision No. 285/2026 on 4 November 2026, covers Aitape, Daru, Maprik, Vanimo, Wewak, Angoram, Finschhafen, Samarai, Alotau, Kerema, Popondetta, Kavieng, Arawa, Buka, Lorengau, Kimbe, Bialla and Tari.
+  criteria_met: [2, 5]
+  rationale: The NEC formally approved the sale of 18 PNG Power centres via public tender under Decision No. 285/2026, a substantial divestment and market-access reform with expected K70 million in savings.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Approval of Public Tender Sale of 18 PNG Power Category B and C Centres
+  short_title: PNG Power Centre Divestment
+  country: Papua New Guinea
+  region: Pacific
+  organization: National Executive Council, PNG Power Limited, Kumul Consolidated Holdings
+  editorial_pillar: Economics
+  domain: Energy & Resources
+  instrument_type: Investment Approval / Major Project
+  affected_sectors: ['Energy', 'Electricity & Grid']
+  adoption_date: 2026-11-04
+  implementation_date: 
+  executive_summary: The National Executive Council approved, under Decision No. 285/2026 on 4 November 2026, the sale of 18 PNG Power Limited Category B and C centres through an open public tender. The centres covered are Aitape, Daru, Maprik, Vanimo, Wewak, Angoram, Finschhafen, Samarai, Alotau, Kerema, Popondetta, Kavieng, Arawa, Buka, Lorengau, Kimbe, Bialla and Tari. The decision followed an assessment by KordaMentha that these centres collectively generate negative EBITDA of approximately K54.1 million. Provincial governments are encouraged to take ownership stakes through nominated joint venture entities with private sector partners, and Kumul Consolidated Holdings will lead the tender process. No sale will be finalised without Cabinet approval, and KCH is to report back to the NEC by 31 January 2027.
+  keywords: PNG Power, public tender, divestment, NEC Decision No. 285/2026, electricity reform
+  confidence: High
+
+================================================================================
+CANDIDATE 28863
+================================================================================
+URL:   https://www.pmnec.gov.pg/pm-marape-reaffirms-k500-million-commitment-to-pngdf-air-wing-as-casa-aircraft-departs-for-indonesia/
+TITLE: PM Marape reaffirms K500 million commitment to PNGDF Air Wing as CASA aircraft departs for Indonesia
+
+--- PASS 1 ---
+Adoption sentence:
+  Prime Minister Marape said the National Executive Council, through Decision No. 244/2026, had committed K500 million towards rebuilding and modernising the PNGDF’s air capabilities.
+  criteria_met: [2, 4]
+  rationale: The National Executive Council adopted Decision No. 244/2026 committing K500 million to rebuild and modernise PNGDF air capabilities, a substantial resource allocation with regional defence cooperation implications.
+
+--- PASS 2 (extracted event) ---
+  policy_title: K500 Million Commitment to Rebuild and Modernise PNGDF Air Capabilities
+  short_title: PNGDF Air Rebuild
+  country: Papua New Guinea
+  region: Pacific
+  organization: National Executive Council, Prime Minister, Papua New Guinea Defence Force
+  editorial_pillar: Power & Geopolitics
+  domain: Defense & Security
+  instrument_type: Government Programme / Scheme
+  affected_sectors: ['Defense & Security', 'Transport & Logistics']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: Prime Minister James Marape reaffirmed a K500 million commitment to rebuilding and modernising the Papua New Guinea Defence Force air capabilities, citing National Executive Council Decision No. 244/2026. The programme covers recovery of CASA aircraft P2-501, acquisition of a new upgraded CASA aircraft, and investment in pilot training, aircraft engineering, technical personnel and maintenance systems. CASA aircraft P2-502 departed Port Moresby for Indonesia for major calendar servicing by PT Dirgantara Indonesia in Bandung. The Prime Minister said he hoped the aircraft would return in the first quarter of 2027 to assist in transporting troops, police personnel and election materials for the 2027 National General Election. He also referred to continued defence cooperation with Indonesia and Australia, including the Pukpuk Treaty with Australia, which entered into force on 8 July 2026.
+  keywords: PNGDF, CASA aircraft, defence capability, National Executive Council, Pukpuk Treaty
+  confidence: Low
+
+================================================================================
+CANDIDATE 28864
+================================================================================
+URL:   https://www.pmnec.gov.pg/pm-marape-announces-ministerial-reshuffle-commends-ling-stuckeys-seven-years-of-service-as-treasurer/
+TITLE: PM MARAPE ANNOUNCES MINISTERIAL RESHUFFLE, COMMENDS LING-STUCKEY’S SEVEN YEARS OF SERVICE AS TREASURER
+
+--- PASS 1 ---
+Adoption sentence:
+  Prime Minister Hon. James Marape has announced a ministerial reshuffle, with Hon. Ian Ling-Stuckey moving from Treasury to the Ministry for Rural and Economic Development, while Hon. Joseph Lelang assumes responsibility for the Treasury portfolio.
+  criteria_met: [3]
+  rationale: The Prime Minister announced a ministerial reshuffle reassigning the Treasury portfolio, an institutional change in government, though no explicit date is given in the text.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Ministerial reshuffle of Treasury and Rural and Economic Development portfolios
+  short_title: PNG Treasury Reshuffle
+  country: Papua New Guinea
+  region: Pacific
+  organization: Office of the Prime Minister, Papua New Guinea
+  editorial_pillar: Economics
+  domain: Finance & Fiscal Policy
+  instrument_type: Executive Order / Decree
+  affected_sectors: ['Finance & Insurance', 'Public Administration']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: Prime Minister James Marape announced a ministerial reshuffle moving Ian Ling-Stuckey from Treasury to the Ministry for Rural and Economic Development and appointing Joseph Lelang as Treasurer. The Prime Minister said the changes followed consultations with both ministers and consideration of priorities ahead of the 2027 National Budget and the 2027 National General Election. The statement credits Ling-Stuckey with debt restructuring and fiscal consolidation since his 2019 appointment and assigns Lelang directions on borrowing, foreign direct investment, taxation review and Treasury's advisory role. It lists priorities including resource projects, downstream processing and a review of GST, stamp duties and income and corporate taxes. The text states these priorities will guide preparation of the 2027 National Budget and may form part of the Government's economic policy framework for the next parliamentary term.
+  keywords: Papua New Guinea, Treasury, ministerial reshuffle, 2027 National Budget, fiscal consolidation
+  confidence: Low
+
+================================================================================
+CANDIDATE 28876
+================================================================================
+URL:   https://info.gov.pg/iccc-monitors-rice-flour-and-sugar-prices-as-costs-expected-to-rise/?utm_source=rss&utm_medium=rss&utm_campaign=iccc-monitors-rice-flour-and-sugar-prices-as-costs-expected-to-rise
+TITLE: ICCC monitors rice, flour and sugar prices as costs expected to rise
+
+--- PASS 1 ---
+Adoption sentence:
+  The Minister for Treasury has declared rice, flour and sugar as goods for price monitoring under the Prices Regulation Act, with the Independent Consumer and Competition Commission (ICCC) examining price movements as the cost of imported food continues to rise.
+  criteria_met: [5]
+  rationale: The Minister for Treasury formally declared rice, flour and sugar as goods for price monitoring under the Prices Regulation Act, a market-access/obligations measure in Papua New Guinea, with the text referencing September 2026 data indicating the action falls in the 2026+ window.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Minister for Treasury declares rice, flour and sugar for price monitoring under Prices Regulation Act
+  short_title: PNG Food Price Monitoring
+  country: Papua New Guinea
+  region: Pacific
+  organization: Minister for Treasury, Independent Consumer and Competition Commission (ICCC)
+  editorial_pillar: Economics
+  domain: Trade & Investment
+  instrument_type: Regulation/Regulatory Change
+  affected_sectors: ['Agriculture', 'Trade']
+  adoption_date: 
+  implementation_date: 
+  executive_summary: The Minister for Treasury declared rice, flour and sugar as goods for price monitoring under the Prices Regulation Act, and the Independent Consumer and Competition Commission (ICCC) is examining price movements as imported food costs rise. The declaration allows the ICCC to monitor factory-gate and retail prices but does not fix or control prices. The products covered are Roots Rice supplied by Trukai Industries Limited, Flame Flour supplied by Goodman Fielder (PNG) Limited, 3 Roses Flour supplied by New Guinea Tablebirds Limited, and Ramu White Sugar supplied by Ramu Agri-Industries Limited. The ICCC said it expects consumer prices to remain high into 2027 and advised consumers to plan budgets, compare prices, avoid panic buying and reduce food waste. Retailers remain free to set their own prices but must comply with competition laws.
+  keywords: price monitoring, Prices Regulation Act, ICCC, rice, flour, sugar
+  confidence: Low
+
+================================================================================
+CANDIDATE 28883
+================================================================================
+URL:   https://officialgazette.bangsamoro.gov.ph/2026/11/06/executive-order-no-11-s-2026/
+TITLE: Executive Order No. 11 s. 2026
+
+--- PASS 1 ---
+Adoption sentence:
+  CREATING THE OFFICE OF THE SENIOR ADVISER TO THE CHIEF MINISTER ON PARLIAMENTARY AFFAIRS, DEFINING ITS FUNCTIONS, AND FOR OTHER PURPOSES
+  criteria_met: [3]
+  rationale: Executive Order No. 11 s. 2026, dated November 6, 2026, creates a new office within the Chief Minister's structure, meeting the institutional creation criterion.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Creation of the Office of the Senior Adviser to the Chief Minister on Parliamentary Affairs
+  short_title: Bangsamoro Parliamentary Adviser Office
+  country: Philippines
+  region: Southeast Asia
+  organization: Office of the Chief Minister
+  editorial_pillar: Power & Geopolitics
+  domain: Governance & Public Administration
+  instrument_type: Executive Order / Decree
+  affected_sectors: ['Public Administration']
+  adoption_date: 2026-11-06
+  implementation_date: 
+  executive_summary: Executive Order No. 11, Series of 2026, dated November 6, 2026, creates the Office of the Senior Adviser to the Chief Minister on Parliamentary Affairs. The order defines the functions of the office. It also provides for other purposes stated in the order. The order affects the office and the Chief Minister's parliamentary affairs functions.
+  keywords: Executive Order No. 11, parliamentary affairs, Senior Adviser, Chief Minister, Office creation
+  confidence: Medium
+
+================================================================================
+CANDIDATE 28884
+================================================================================
+URL:   https://officialgazette.bangsamoro.gov.ph/2026/11/06/executive-order-no-0010-s-2026/
+TITLE: Executive Order No. 0010 s. 2026
+
+--- PASS 1 ---
+Adoption sentence:
+  Executive Order No. 0010 s. 2026 November 6, 2026 November 6, 2026 CREATING THE OFFICE OF THE SENIOR ADVISER TO THE CHIEF MINISTER UNDER THE OFFICE OF THE CHIEF MINISTER, DEFINING ITS FUNCTIONS, AND FOR OTHER PURPOSES
+  criteria_met: [3]
+  rationale: An executive order dated November 6, 2026 creates a new office under the Office of the Chief Minister, constituting institutional creation.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Creation of the Office of the Senior Adviser to the Chief Minister
+  short_title: BARMM Senior Adviser Office
+  country: Philippines
+  region: Southeast Asia
+  organization: Office of the Chief Minister
+  editorial_pillar: 
+  domain: Governance & Public Administration
+  instrument_type: Executive Order / Decree
+  affected_sectors: ['Public Administration']
+  adoption_date: 2026-11-06
+  implementation_date: 
+  executive_summary: Executive Order No. 0010, Series of 2026, dated November 6, 2026, creates the Office of the Senior Adviser to the Chief Minister under the Office of the Chief Minister. The order defines the functions of the new office and provides for other purposes. The text does not state further details on the office's mandate or staffing.
+  keywords: Executive Order No. 0010, Office of the Senior Adviser, Chief Minister, Office of the Chief Minister, 2026
+  confidence: Low
+
+================================================================================
+CANDIDATE 28885
+================================================================================
+URL:   https://officialgazette.bangsamoro.gov.ph/2026/11/06/executive-no-0009-s-2026/
+TITLE: Executive Order No. 0009 s. 2026
+
+--- PASS 1 ---
+Adoption sentence:
+  Executive Order No. 0009 s. 2026 November 6, 2026 November 6, 2026 CREATING THE SPECIAL OFFICES FOR SUPPORTING TRANSITIONING MORO NATIONAL LIBERATION FRONT (MNLF) COMBATANTS AND THE REHABILITATION AND DEVELOPMENT OF THEIR COMMUNITIES, DEFINING ITS POWERS AND FUNCTIONS, AND PROVIDING FUNDS THEREFOR
+  criteria_met: [3, 2]
+  rationale: An executive order dated November 6, 2026 creates special offices for transitioning MNLF combatants and provides funds, constituting institutional creation and resource allocation by the Philippine national government.
+
+--- PASS 2 (extracted event) ---
+  policy_title: Creating Special Offices for Transitioning MNLF Combatants and Community Rehabilitation
+  short_title: Philippines MNLF Transition Offices
+  country: Philippines
+  region: Southeast Asia
+  organization: 
+  editorial_pillar: Power & Geopolitics
+  domain: Defense & Security
+  instrument_type: Executive Order / Decree
+  affected_sectors: ['Defense & Security', 'Public Administration', 'Social Protection & Welfare']
+  adoption_date: 2026-11-06
+  implementation_date: 
+  executive_summary: Executive Order No. 0009, series of 2026, dated November 6, 2026, creates special offices for supporting transitioning Moro National Liberation Front (MNLF) combatants and for the rehabilitation and development of their communities. The order defines the powers and functions of these offices. It also provides funds for their operations. The order affects transitioning MNLF combatants and their communities.
+  keywords: MNLF, Executive Order No. 0009, combatant transition, community rehabilitation, peace process
+  confidence: Low

@@ -1,86 +1,15 @@
 """Pipeline orchestrator for Codex Scout.
 
 Runs the Part 5 stage of the pipeline end to end:
-  backlog drain -> discovery (per source + inbox) -> prefilter ->
-  persist kept as stage='new' -> fetch and persist kept candidates.
+  discovery (per-country, fair-share) -> prefilter ->
+  persist kept as stage='new' -> fetch kept -> backlog drain.
 
-The orchestrator is deliberately thin: it wires the adapters, the prefilter
-and fetch.fetch together and writes their outputs to the database. All the
-real work lives in those modules.
+Budget order (T2): discovery gets first claim on max_requests_per_run,
+fair-shared across every unfinished country. Fetch consumes what is left.
+The backlog drain runs LAST and only consumes leftover budget. Every run
+touches every unfinished country at least once.
 
-Per-run caps
-------------
-- MAX_REQUESTS_PER_RUN  (from .env) caps the number of adapter.discover()
-  and fetch.fetch() calls in one run. "Requests" here means fetch-style
-  operations, not raw HTTP requests; a single fetch.fetch() call may make
-  more than one HTTP request (robots.txt, retries). This is a documented
-  approximation. If exact counts are needed, add a Document.requests_made
-  field and consume the delta here.
-- MAX_COST_USD_PER_RUN  is not consumed by Part 5 (no LLM calls yet). It
-  is honoured by the classification stage (Part 6).
-
-Runs are recorded in the runs table with:
-  - started_at, finished_at
-  - counts_json   (per-source + inbox + totals + budget, JSON)
-  - errors        (JSON list of pipeline error strings, or NULL)
-  - model_cost_estimate  (0.0 in Part 5)
-  - learning_mode_on     (1 when config/validation.yaml says learning mode
-                          is on, else 0)
-
-Backlog drain
--------------
-Before discovery, any candidates left in stage='new' from a previous run
-are fetched and advanced to stage='fetched'/'failed'. This makes a
-cap-hit run self-healing: the next run finishes the previous run's queue
-before starting new work.
-
-Kept candidates are persisted as stage='new' immediately after the
-prefilter, before any HTTP happens. That guarantees they survive a
-budget-capped run and are picked up by the next run's backlog drain.
-The subsequent fetch step UPDATEs those rows in place; it never inserts
-a second row for the same candidate.
-
-Filtered candidates
--------------------
-Every prefilter rejection is persisted as stage='filtered' with the reason
-in failure_reason, for free (no HTTP, no budget) — EXCEPT "count-only"
-rejections. Count-only reasons are those whose URL is either already
-represented in the candidates table (duplicate_of_existing, duplicate_in_run)
-or is a known-noise drop that would only grow the table without adding
-information (url_pattern_skip, undated_not_gazette, over_source_cap). Those
-are counted in the run report only. See _COUNT_ONLY_REASONS below.
-
-Untrustworthy dates
--------------------
-A source may emit a sitemap or feed where every item carries the same
-"today" date. If a single source contributes at least min_candidates
-candidates to one batch and at least same_date_pct percent of them share
-the same published_at, that source's candidates are treated as undated
-for the prefilter's lookback and undated gates. The thresholds live in
-config/prefilter.yaml. The stored published_at value on each row is left
-as the source reported it. Detection is a pure function on the batch.
-
-Source eligibility
-------------------
-Sources are skipped (with a reason in the run report, but without consuming
-budget) when:
-  - they are flagged out_of_scope or marked as duplicates
-  - their country is Australia or New Zealand
-  - their method has no adapter, or their required field is missing
-  - their method is 'manual' (nothing automatic to run)
-
-Health
-------
-Each source's discovery health (ok / empty / unreachable / error / baseline)
-is written back to sources.health, unless the result is 'not_configured' —
-that means config, not network, and audit owns that field. Discovery
-always refreshes sources.last_checked.
-
-Safety
-------
-Never imports sqlite3. All DB access is via scout.db.Database.
-Every adapter call and every fetch.fetch call is wrapped so an unexpected
-exception is recorded in the run's errors list and the run continues.
+See scout/db.py (T1) for sweep_* tables. Never edits db.py.
 """
 from __future__ import annotations
 
@@ -113,6 +42,7 @@ from scout.prefilter import (
     REASON_DUPLICATE_IN_RUN,
     REASON_DUPLICATE_OF_EXISTING,
     REASON_OVER_SOURCE_CAP,
+    REASON_UNDATED_CAP_EXCEEDED,  # N1
     REASON_UNDATED_NOT_GAZETTE,
     REASON_URL_PATTERN_SKIP,
     PrefilterDecision,
@@ -123,24 +53,15 @@ from scout.prefilter import (
 
 log = get_logger("pipeline")
 
-# Countries excluded from scope by the brief. Duplicated here as a final
-# defence even though each adapter and the prefilter already check.
 _EXCLUDED_COUNTRIES = frozenset({"australia", "new zealand"})
+_AUTOMATED_METHODS = ("rss", "sitemap", "page_change")
+_UNMAPPED_SENTINEL = "(unmapped)"
 
-# Health values that reflect a real probe outcome and should be written
-# back to sources.health. not_configured is a config issue, not a probe.
-# "baseline" is a healthy first-run outcome and should refresh the source
-# the same way ok/empty do.
 _HEALTH_TO_PERSIST = frozenset({
     "ok", "redirected", "empty", "unreachable", "blocked", "slow",
     "error", "baseline",
 })
 
-# Map from a count-only prefilter reason to the _Counts attribute that
-# tallies it. Count-only reasons are counted in the run report but not
-# persisted as candidates rows. Two of them (the duplicates) mean "this URL
-# is already represented by an existing row". The other three are known
-# noise that would only grow the table.
 _REASON_TO_COUNTER: dict[str, str] = {
     REASON_DUPLICATE_OF_EXISTING: "duplicates",
     REASON_DUPLICATE_IN_RUN: "duplicates",
@@ -169,9 +90,10 @@ class RunSummary:
     budget_max: int
     budget_used: int
     budget_exhausted_during: str | None
+    sweep: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        d = {
             "run_id": self.run_id,
             "started_at": self.started_at,
             "finished_at": self.finished_at,
@@ -184,6 +106,9 @@ class RunSummary:
             "counts": self.counts,
             "errors": list(self.errors),
         }
+        if self.sweep is not None:
+            d["sweep"] = self.sweep
+        return d
 
     @property
     def totals(self) -> dict[str, int]:
@@ -195,7 +120,13 @@ class RunSummary:
 # ---------------------------------------------------------------------------
 
 class _Budget:
-    """A very simple non-negative counter."""
+    """Non-negative counter.
+
+    `consume(force=True)` is used for the guarantee that every country starts
+    at least one source even when the budget is exhausted. It always returns
+    True, but only increments `used` when there is room — so budget.used never
+    exceeds budget.max, which keeps the existing reporting invariant.
+    """
 
     def __init__(self, max_units: int) -> None:
         self.max = max(0, int(max_units))
@@ -204,11 +135,26 @@ class _Budget:
     def available(self) -> bool:
         return self.used < self.max
 
-    def consume(self) -> bool:
-        if not self.available():
+    def consume(self, force: bool = False) -> bool:
+        if not force and not self.available():
             return False
-        self.used += 1
+        if self.available():
+            self.used += 1
         return True
+
+
+def _compute_country_allowance(
+    remaining_budget: int,
+    countries_not_started: int,
+    min_units_per_country: int,
+) -> int:
+    """Allowance for one country. Extracted so T3 can call it twice."""
+    if countries_not_started <= 0:
+        return max(0, remaining_budget)
+    return max(
+        int(min_units_per_country),
+        max(0, remaining_budget) // countries_not_started,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -223,8 +169,10 @@ class _Counts:
     duplicates: int = 0
     url_pattern_skip: int = 0
     undated_not_gazette: int = 0
+    undated_cap_exceeded: int = 0
     over_source_cap: int = 0
     dates_flooded: int = 0
+    kept_undated: int = 0
     fetched: int = 0
     failed: int = 0
     health: str | None = None
@@ -238,8 +186,10 @@ class _Counts:
             "duplicates": self.duplicates,
             "url_pattern_skip": self.url_pattern_skip,
             "undated_not_gazette": self.undated_not_gazette,
+            "undated_cap_exceeded": self.undated_cap_exceeded,
             "over_source_cap": self.over_source_cap,
             "dates_flooded": self.dates_flooded,
+            "kept_undated": self.kept_undated,
             "fetched": self.fetched,
             "failed": self.failed,
         }
@@ -258,10 +208,14 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _get_country_key(source: Mapping[str, Any]) -> str:
+    c = source.get("country")
+    return c if c else _UNMAPPED_SENTINEL
+
+
 def _classify_source_for_discovery(
     source: Mapping[str, Any],
 ) -> tuple[bool, str | None]:
-    """Return (should_run, skip_reason). Reasons are plain English."""
     if not is_eligible(source):
         return (False, "out_of_scope or duplicate")
     country = (source_country(source) or "").lower()
@@ -298,27 +252,84 @@ def _adapter_for(
     return None
 
 
+def _sources_in_country(
+    sources_by_id: Mapping[int, Mapping[str, Any]],
+    country_key: str,
+    automated_only: bool = False,
+) -> list[Mapping[str, Any]]:
+    out: list[Mapping[str, Any]] = []
+    for s in sources_by_id.values():
+        if _get_country_key(s) != country_key:
+            continue
+        if automated_only and s.get("method") not in _AUTOMATED_METHODS:
+            continue
+        out.append(s)
+    return out
+
+
+def _order_unfinished_countries(
+    unfinished: list[str],
+    sources_by_id: Mapping[int, Mapping[str, Any]],
+) -> list[str]:
+    """Order by oldest last_checked among automated sources; NULL first; ties
+    by country name. Countries with no automated sources sort as NULL."""
+    def key(country: str):
+        automated = _sources_in_country(
+            sources_by_id, country, automated_only=True
+        )
+        if not automated:
+            return (0, "", country)
+        lcs = [s.get("last_checked") for s in automated]
+        if any(lc is None for lc in lcs):
+            return (0, "", country)
+        return (1, min(lcs), country)
+    return sorted(unfinished, key=key)
+
+
+def _order_country_sources(
+    automated_sources: list[Mapping[str, Any]],
+) -> list[Mapping[str, Any]]:
+    def key(s: Mapping[str, Any]):
+        lc = s.get("last_checked")
+        sid = s.get("source_id", 0)
+        if lc is None:
+            return (0, 0, sid)
+        return (1, lc, sid)
+    return sorted(automated_sources, key=key)
+
+
+def _read_sweep_progress(
+    database: Database, sweep_id: int
+) -> dict[str, dict[str, Any]]:
+    rows = database.query(
+        "SELECT country, status, counts_json FROM sweep_coverage "
+        "WHERE sweep_id = ? ORDER BY id",
+        [sweep_id],
+    )
+    result: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        progress: dict[str, Any] = {}
+        if r["counts_json"]:
+            try:
+                progress = json.loads(r["counts_json"])
+                if not isinstance(progress, dict):
+                    progress = {}
+            except (ValueError, TypeError):
+                progress = {}
+        progress["_status"] = r["status"]
+        result[r["country"]] = progress
+    return result
+
+
 def _detect_untrustworthy_date_sources(
     all_candidates: list[Candidate],
     prefilter_config: Mapping[str, Any],
 ) -> dict[int, int]:
-    """Return {source_id: max_same_date_count} for flooding sources.
-
-    A source qualifies when:
-      - it contributes at least min_candidates candidates to this batch, AND
-      - at least same_date_pct percent of those candidates share the same
-        non-None published_at date.
-
-    Pure function: no DB, no HTTP, no side effects. The returned value maps
-    each qualifying source to the count of candidates on its most common
-    date (which is the number reported as dates_flooded for that source).
-    """
     cfg = prefilter_config.get("untrustworthy_date") or {}
     min_candidates = int(cfg.get("min_candidates", 20))
     same_date_pct = int(cfg.get("same_date_pct", 90))
     if min_candidates < 1 or same_date_pct < 0:
         return {}
-
     total_by_sid: dict[int, int] = {}
     dates_by_sid: dict[int, dict[str, int]] = {}
     for cand in all_candidates:
@@ -329,7 +340,6 @@ def _detect_untrustworthy_date_sources(
         if cand.published_at:
             bucket = dates_by_sid.setdefault(sid, {})
             bucket[cand.published_at] = bucket.get(cand.published_at, 0) + 1
-
     result: dict[int, int] = {}
     for sid, total in total_by_sid.items():
         if total < min_candidates:
@@ -351,10 +361,6 @@ def _drain_backlog(
     budget: _Budget,
     per_source: dict[int, _Counts],
 ) -> str | None:
-    """Fetch any candidates left in stage='new' from a previous run.
-
-    Returns "backlog" when the budget was exhausted here, else None.
-    """
     backlog = database.query(
         "SELECT candidate_id, url, source_id FROM candidates "
         "WHERE stage = 'new' ORDER BY candidate_id ASC"
@@ -373,7 +379,7 @@ def _drain_backlog(
                 config=fetch_config,
                 extract_text=True,
             )
-        except Exception as exc:  # defensive; fetch.fetch should not raise
+        except Exception as exc:
             log.exception("Backlog fetch raised for %s", row["url"])
             database.update(
                 "candidates",
@@ -401,6 +407,212 @@ def _drain_backlog(
 
 
 # ---------------------------------------------------------------------------
+# Per-country discovery
+# ---------------------------------------------------------------------------
+
+def _process_country(
+    *,
+    database: Database,
+    sweep_id: int,
+    country: str,
+    sources_by_id: Mapping[int, Mapping[str, Any]],
+    budget: _Budget,
+    min_units: int,
+    remaining_budget: int,
+    countries_not_started: int,
+    prior_progress: Mapping[str, Any],
+    rss: RssAdapter,
+    sitemap: SitemapAdapter,
+    page_change: PageChangeAdapter,
+    rate_limiter: HostRateLimiter,
+    errors: list[str],
+    all_candidates: list[Candidate],
+    per_source: dict[int, _Counts],
+) -> dict[str, Any]:
+    """Run discovery for one country. Returns a small dict for the report."""
+    automated = _sources_in_country(
+        sources_by_id, country, automated_only=True
+    )
+
+    if not automated:
+        counts_payload = {"automated_sources": 0, "manual_only": True}
+        database.mark_country_done(sweep_id, country, counts_payload)
+        return {
+            "country": country,
+            "status": "manual only",
+            "sources_total": 0,
+            "sources_attempted": 0,
+            "units_spent": 0,
+            "errors": 0,
+            "candidates_new": 0,
+            "manual_only": True,
+        }
+
+    ordered = _order_country_sources(automated)
+    source_ids_done: list[int] = list(prior_progress.get("source_ids_done", []))
+    done_set = set(source_ids_done)
+
+    country_spent = 0
+    country_errors = int(prior_progress.get("errors", 0) or 0)
+    country_candidates_new = int(prior_progress.get("candidates_new", 0) or 0)
+    prior_units = int(prior_progress.get("units_spent", 0) or 0)
+
+    allowance = _compute_country_allowance(
+        remaining_budget, countries_not_started, min_units
+    )
+
+    for source in ordered:
+        sid = source.get("source_id")
+        if sid in done_set:
+            continue
+        if country_spent >= allowance:
+            break
+
+        counts = per_source.setdefault(sid, _Counts())
+
+        should_run, skip_reason = _classify_source_for_discovery(source)
+        if not should_run:
+            counts.skip_reason = skip_reason
+            source_ids_done.append(sid)
+            done_set.add(sid)
+            continue
+
+        method = read_field(source, "method")
+        adapter = _adapter_for(method, rss, sitemap, page_change)
+        if adapter is None:
+            counts.skip_reason = f"no adapter for method: {method!r}"
+            source_ids_done.append(sid)
+            done_set.add(sid)
+            continue
+
+        is_first = country_spent == 0
+        if not budget.available():
+            if not is_first:
+                break
+            budget.consume(force=True)
+        else:
+            budget.consume()
+        country_spent += 1
+
+        try:
+            result = adapter.discover(source, rate_limiter=rate_limiter)
+        except Exception as exc:
+            log.exception("Adapter raised for source %s", sid)
+            errors.append(f"source {sid}: {exc!r}")
+            counts.health = "error"
+            country_errors += 1
+            source_ids_done.append(sid)
+            done_set.add(sid)
+            continue
+
+        counts.health = result.health
+        counts.found = len(result.candidates)
+        all_candidates.extend(result.candidates)
+        source_ids_done.append(sid)
+        done_set.add(sid)
+        country_candidates_new += len(result.candidates)
+
+        if result.health in _HEALTH_TO_PERSIST:
+            database.update(
+                "sources",
+                {"source_id": sid},
+                {"health": result.health, "last_checked": _utcnow()},
+            )
+
+    sources_total = len(automated)
+    sources_attempted = len(source_ids_done)
+
+    progress: dict[str, Any] = {
+        "sources_total": sources_total,
+        "sources_attempted": sources_attempted,
+        "source_ids_done": source_ids_done,
+        "units_spent": prior_units + country_spent,
+        "errors": country_errors,
+        "candidates_new": country_candidates_new,
+    }
+
+    if sources_attempted >= sources_total:
+        database.mark_country_done(sweep_id, country, progress)
+        status = "done"
+    else:
+        database.mark_country_pending(sweep_id, country)
+        database.update(
+            "sweep_coverage",
+            {"sweep_id": sweep_id, "country": country},
+            {"counts_json": json.dumps(progress)},
+        )
+        status = "pending"
+
+    return {
+        "country": country,
+        "status": status,
+        "sources_total": sources_total,
+        "sources_attempted": sources_attempted,
+        "units_spent": progress["units_spent"],
+        "errors": country_errors,
+        "candidates_new": country_candidates_new,
+        "manual_only": False,
+    }
+
+
+def _build_sweep_summary(
+    database: Database, sweep_id: int, budget: _Budget, closed: bool = False,
+    ordered_countries: list[str] | None = None,
+) -> dict[str, Any]:
+    rows = database.query(
+        "SELECT country, status, counts_json FROM sweep_coverage "
+        "WHERE sweep_id = ? ORDER BY id",
+        [sweep_id],
+    )
+    by_country: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        counts: dict[str, Any] = {}
+        if r["counts_json"]:
+            try:
+                counts = json.loads(r["counts_json"]) or {}
+            except (ValueError, TypeError):
+                counts = {}
+        raw_status = r["status"]
+        display_status = raw_status
+        if raw_status == "done" and counts.get("manual_only"):
+            display_status = "manual only"
+        by_country[r["country"]] = {
+            "country": r["country"],
+            "status": display_status,
+            "raw_status": raw_status,
+            "sources_total": int(counts.get("sources_total", 0) or 0),
+            "sources_attempted": int(counts.get("sources_attempted", 0) or 0),
+            "units_spent": int(counts.get("units_spent", 0) or 0),
+            "manual_only": bool(counts.get("manual_only", False)),
+        }
+
+    if ordered_countries is not None:
+        seen = set(ordered_countries)
+        order = list(ordered_countries) + [
+            c for c in by_country if c not in seen
+        ]
+    else:
+        order = [r["country"] for r in rows]
+
+    countries = [by_country[c] for c in order if c in by_country]
+    done = sum(1 for c in countries if c["raw_status"] == "done")
+    total = len(countries)
+    complete = bool(closed) or (total > 0 and done >= total)
+    unfinished_names = [c["country"] for c in countries if c["raw_status"] != "done"]
+
+    return {
+        "sweep_id": sweep_id,
+        "lane": "registry",
+        "complete": complete,
+        "countries_done": done,
+        "countries_total": total,
+        "budget_max": budget.max,
+        "budget_used": budget.used,
+        "countries": countries,
+        "unfinished": unfinished_names,
+    }
+
+# ---------------------------------------------------------------------------
 # Public entrypoint
 # ---------------------------------------------------------------------------
 
@@ -411,12 +623,72 @@ def run_scout(
     state_dir: Path | str | None = None,
     today: date | None = None,
 ) -> RunSummary:
-    """Run one discovery pass. Never raises for network problems."""
     own_db = database is None
     if own_db:
         database = Database()
     try:
         return _run(database, inbox_path, state_dir, today)
+    finally:
+        if own_db:
+            database.close()
+
+
+def plan_sweep(database: Database | None = None) -> dict[str, Any]:
+    """Return the sweep plan without writing anything or making network calls."""
+    own_db = database is None
+    if own_db:
+        database = Database()
+    try:
+        settings = get_settings()
+        budget_max = int(settings.get("max_requests_per_run", 500))
+        min_units = int(settings.get("min_units_per_country", 3))
+
+        rows = database.query("SELECT * FROM sources ORDER BY source_id ASC")
+        sources_by_id = {r["source_id"]: dict(r) for r in rows}
+        all_countries = sorted({_get_country_key(s) for s in sources_by_id.values()})
+
+        sweep_row = database.query(
+            "SELECT sweep_id FROM sweeps WHERE lane = 'registry' "
+            "ORDER BY sweep_id DESC LIMIT 1"
+        )
+        if sweep_row:
+            sweep_id = sweep_row[0]["sweep_id"]
+            unfinished = database.list_unfinished_countries(sweep_id)
+            if not unfinished:
+                sweep_id = None
+                unfinished = list(all_countries)
+                has_open = False
+            else:
+                has_open = True
+        else:
+            sweep_id = None
+            unfinished = list(all_countries)
+            has_open = False
+
+        ordered = _order_unfinished_countries(unfinished, sources_by_id)
+
+        remaining = budget_max
+        countries: list[dict[str, Any]] = []
+        for i, country in enumerate(ordered):
+            not_started = len(ordered) - i
+            allowance = _compute_country_allowance(remaining, not_started, min_units)
+            automated = len(_sources_in_country(sources_by_id, country, automated_only=True))
+            total = len(_sources_in_country(sources_by_id, country, automated_only=False))
+            countries.append({
+                "country": country,
+                "allowance": allowance,
+                "automated_sources": automated,
+                "total_sources": total,
+            })
+            remaining = max(0, remaining - allowance)
+
+        return {
+            "sweep_id": sweep_id,
+            "has_open_sweep": has_open,
+            "budget_max": budget_max,
+            "min_units_per_country": min_units,
+            "countries": countries,
+        }
     finally:
         if own_db:
             database.close()
@@ -437,12 +709,15 @@ def _run(
     validation = get_validation()
     prefilter_config = get_prefilter_config()
     policy_words = flatten_policy_words(get_policy_words())
-    learning_mode = bool(validation.get("learning_mode", True))
+    _lm = validation.get("learning_mode", True)
+    learning_mode = bool(_lm.get("enabled", True)) if isinstance(_lm, dict) else bool(_lm)
 
     budget = _Budget(settings.get("max_requests_per_run", 500))
+    min_units = int(settings.get("min_units_per_country", 3))
     if budget.max <= 0:
         log.warning(
-            "MAX_REQUESTS_PER_RUN is %d; nothing will run this cycle.", budget.max
+            "MAX_REQUESTS_PER_RUN is %d; discovery will still start each "
+            "country once and leave the sweep open.", budget.max,
         )
 
     rate_limiter = HostRateLimiter(min_interval=1.0)
@@ -467,69 +742,79 @@ def _run(
     inbox_counts = _Counts()
     budget_exhausted_during: str | None = None
 
-    # 1. Backlog drain.
-    budget_exhausted_during = _drain_backlog(
-        database, rate_limiter, fetch_config, budget, per_source
-    )
-    if budget_exhausted_during is not None:
-        log.warning("Budget exhausted during backlog drain")
-        return _finalize(
-            database, run_id, started_at, per_source, inbox_counts,
-            budget, budget_exhausted_during, errors, learning_mode,
-        )
-
-    # 2. Load sources.
-    source_rows = database.query(
-        "SELECT * FROM sources ORDER BY source_id ASC"
-    )
+    # Load sources.
+    source_rows = database.query("SELECT * FROM sources ORDER BY source_id ASC")
     sources_by_id: dict[int, dict[str, Any]] = {
         r["source_id"]: dict(r) for r in source_rows
     }
 
-    # 3. Discovery per source.
+    # Pre-mark non-automated sources as skipped so sources_skipped tallies them.
+    for sid, src in sources_by_id.items():
+        if src.get("method") not in _AUTOMATED_METHODS:
+            c = per_source.setdefault(sid, _Counts())
+            c.skip_reason = f"unsupported method: {src.get('method')!r}"
+
+    all_countries = sorted({_get_country_key(s) for s in sources_by_id.values()})
+
+    # Sweep lifecycle.
+    sweep_id = database.get_or_create_open_sweep("registry", all_countries)
+    unfinished = database.list_unfinished_countries(sweep_id)
+    prior_progress = _read_sweep_progress(database, sweep_id)
+
+    # Country order (snapshot for the report so it reflects the plan).
+    ordered = _order_unfinished_countries(unfinished, sources_by_id)
+    ordered_for_report = list(ordered)
+
+    # ---- 1. Per-country discovery (fair-share budget). ------------------
     all_candidates: list[Candidate] = []
-    for sid, source in sources_by_id.items():
-        counts = per_source.setdefault(sid, _Counts())
-        should_run, skip_reason = _classify_source_for_discovery(source)
-        if not should_run:
-            counts.skip_reason = skip_reason
-            continue
+    for i, country in enumerate(ordered):
+        remaining = max(0, budget.max - budget.used)
+        not_started = len(ordered) - i
+        try:
+            _process_country(
+                database=database,
+                sweep_id=sweep_id,
+                country=country,
+                sources_by_id=sources_by_id,
+                budget=budget,
+                min_units=min_units,
+                remaining_budget=remaining,
+                countries_not_started=not_started,
+                prior_progress=prior_progress.get(country, {}),
+                rss=rss,
+                sitemap=sitemap,
+                page_change=page_change,
+                rate_limiter=rate_limiter,
+                errors=errors,
+                all_candidates=all_candidates,
+                per_source=per_source,
+            )
+        except Exception as exc:
+            log.exception("Country processing raised for %r", country)
+            errors.append(f"country {country!r}: {exc!r}")
+            try:
+                database.mark_country_error(sweep_id, country, repr(exc))
+            except Exception:
+                log.exception("mark_country_error failed for %r", country)
 
-        method = read_field(source, "method")
-        adapter = _adapter_for(method, rss, sitemap, page_change)
-        if adapter is None:
-            counts.skip_reason = f"no adapter for method: {method!r}"
-            continue
+    if not budget.available():
+        budget_exhausted_during = "discovery"
+        log.warning("Budget exhausted during discovery")
 
+    # ---- 2. Backlog drain (BEFORE inbox; leftover budget only). ---------
+    if budget_exhausted_during is None:
+        drain_result = _drain_backlog(
+            database, rate_limiter, fetch_config, budget, per_source
+        )
+        if drain_result is not None:
+            budget_exhausted_during = drain_result
+
+    # ---- 3. Inbox discovery (leftover budget). --------------------------
+    if budget_exhausted_during is None:
         if not budget.consume():
             budget_exhausted_during = "discovery"
-            log.warning(
-                "Budget exhausted before source %d (%s)", sid, source.get("name")
-            )
-            break
-
-        try:
-            result = adapter.discover(source, rate_limiter=rate_limiter)
-        except Exception as exc:
-            log.exception("Adapter raised for source %d", sid)
-            errors.append(f"source {sid}: {exc!r}")
-            counts.health = "error"
-            continue
-
-        counts.health = result.health
-        counts.found = len(result.candidates)
-        all_candidates.extend(result.candidates)
-
-        if result.health in _HEALTH_TO_PERSIST:
-            database.update(
-                "sources",
-                {"source_id": sid},
-                {"health": result.health, "last_checked": _utcnow()},
-            )
-
-    # 4. Inbox discovery.
-    if budget_exhausted_during is None:
-        if budget.consume():
+            log.warning("Budget exhausted before inbox")
+        else:
             try:
                 inbox_result = inbox.discover(rate_limiter=rate_limiter)
                 inbox_counts.health = inbox_result.health
@@ -539,11 +824,8 @@ def _run(
                 log.exception("Inbox adapter raised")
                 errors.append(f"inbox: {exc!r}")
                 inbox_counts.health = "error"
-        else:
-            budget_exhausted_during = "discovery"
-            log.warning("Budget exhausted before inbox")
 
-    # 5a. Detect untrustworthy-date sources for this batch (pure, free).
+    # ---- 4. Detect undated floods (pure). -------------------------------
     flood_info = _detect_untrustworthy_date_sources(
         all_candidates, prefilter_config
     )
@@ -551,13 +833,8 @@ def _run(
     for sid, count in flood_info.items():
         if sid in per_source:
             per_source[sid].dates_flooded = count
-    if untrustworthy_sources:
-        log.info(
-            "Untrustworthy-date sources this run: %s",
-            sorted(untrustworthy_sources),
-        )
 
-    # 5b. Prefilter.
+    # ---- 5. Prefilter. --------------------------------------------------
     existing = {
         row["canonical_url"]
         for row in database.query(
@@ -580,44 +857,49 @@ def _run(
         url_skip_patterns=tuple(
             prefilter_config.get("url_skip_patterns", ())
         ),
+        undated_tier1_cap_per_source=settings.get(
+             "undated_tier1_cap_per_source", 40
+        ),
     )
 
-    # 6. Persist filtered candidates (free) and persist kept ones as
-    #    stage='new' (also free — no HTTP, no budget). Persisting kept
-    #    candidates BEFORE step 7 guarantees they survive a budget-capped
-    #    run and are picked up by the next run's backlog drain.
-    #
-    #    Count-only rejections are counted in the run report but NOT
-    #    persisted. See _REASON_TO_COUNTER for the mapping.
+
+    # ---- 6. Persist filtered + new (free). ------------------------------
     kept_persisted: list[tuple[PrefilterDecision, int]] = []
     for decision in decisions:
         if not decision.keep:
             reason = decision.reason or ""
             counter_attr = _REASON_TO_COUNTER.get(reason)
             if counter_attr is not None:
-                _tally_count_only(
-                    decision, per_source, inbox_counts, counter_attr
-                )
+                _tally_count_only(decision, per_source, inbox_counts, counter_attr)
             else:
                 _persist_filtered(database, decision, errors)
                 _tally_filtered(decision, per_source, inbox_counts)
+                # N1: undated_cap_exceeded persists a filtered row (via
+                # _persist_filtered above) AND increments its own counter.
+                if reason == REASON_UNDATED_CAP_EXCEEDED:
+                    _tally_count_only(
+                        decision, per_source, inbox_counts,
+                        "undated_cap_exceeded",
+                    )
         else:
             cid = _persist_new(database, decision, errors)
             if cid is not None:
                 _tally_new(decision, per_source, inbox_counts)
+                # N1: count kept items with no real date.
+                if decision.candidate.published_at in (None, "", "unknown"):
+                    _tally_count_only(
+                        decision, per_source, inbox_counts, "kept_undated",
+                    )
                 kept_persisted.append((decision, cid))
 
-    # 7. Fetch kept candidates (budget-limited). Each candidate already has
-    #    a stage='new' row; this step UPDATEs that row, never inserts.
+    # ---- 7. Fetch kept candidates (leftover budget). --------------------
     if budget_exhausted_during is None:
         for decision, cid in kept_persisted:
             if not budget.consume():
                 budget_exhausted_during = "fetch"
                 log.warning(
-                    "Budget exhausted during fetch; %d candidate(s) not fetched",
-                    len(kept_persisted) - _count_processed(
-                        kept_persisted, per_source, inbox_counts
-                    ),
+                    "Budget exhausted during fetch; %d candidate(s) left for "
+                    "backlog drain", len(kept_persisted),
                 )
                 break
             _fetch_and_persist(
@@ -625,16 +907,26 @@ def _run(
                 per_source, inbox_counts, errors,
             )
 
+    # ---- 8. Close sweep if every country is done. ----------------------
+    sweep_closed = False
+    try:
+        sweep_closed = bool(database.try_close_sweep(sweep_id))
+    except Exception as exc:
+        log.exception("try_close_sweep failed for sweep %d", sweep_id)
+        errors.append(f"try_close_sweep: {exc!r}")
+
+    sweep_summary = _build_sweep_summary(
+        database, sweep_id, budget, sweep_closed, ordered_for_report
+    )
+
     return _finalize(
         database, run_id, started_at, per_source, inbox_counts,
         budget, budget_exhausted_during, errors, learning_mode,
+        sweep=sweep_summary,
     )
 
-
 def _persist_filtered(
-    database: Database,
-    decision: PrefilterDecision,
-    errors: list[str],
+    database: Database, decision: PrefilterDecision, errors: list[str],
 ) -> None:
     cand = decision.candidate
     try:
@@ -657,11 +949,8 @@ def _persist_filtered(
 
 
 def _persist_new(
-    database: Database,
-    decision: PrefilterDecision,
-    errors: list[str],
+    database: Database, decision: PrefilterDecision, errors: list[str],
 ) -> int | None:
-    """Insert a kept candidate as stage='new'. Return candidate_id or None."""
     cand = decision.candidate
     try:
         return database.insert(
@@ -700,7 +989,6 @@ def _tally_count_only(
     inbox_counts: _Counts,
     attr: str,
 ) -> None:
-    """Increment the given _Counts attribute on the right target."""
     cand = decision.candidate
     target = (
         per_source.get(cand.source_id)
@@ -736,21 +1024,16 @@ def _fetch_and_persist(
 ) -> None:
     cand = decision.candidate
     now = _utcnow()
-
     try:
         doc = fetch(
-            cand.url,
-            rate_limiter,
-            candidate_id=candidate_id,
-            config=fetch_config,
-            extract_text=True,
+            cand.url, rate_limiter, candidate_id=candidate_id,
+            config=fetch_config, extract_text=True,
         )
-    except Exception as exc:  # fetch.fetch should not raise, but be safe
+    except Exception as exc:
         log.exception("fetch.fetch raised for %s", cand.url)
         errors.append(f"fetch {cand.url!r}: {exc!r}")
         database.update(
-            "candidates",
-            {"candidate_id": candidate_id},
+            "candidates", {"candidate_id": candidate_id},
             {
                 "stage": "failed",
                 "failure_reason": f"pipeline error: {exc!r}",
@@ -759,14 +1042,11 @@ def _fetch_and_persist(
         )
         _tally_fetch(cand, per_source, inbox_counts, success=False)
         return
-
     database.update(
         "candidates", {"candidate_id": candidate_id},
         doc.to_candidate_update(now),
     )
-    _tally_fetch(
-        cand, per_source, inbox_counts, success=(doc.status == "fetched")
-    )
+    _tally_fetch(cand, per_source, inbox_counts, success=(doc.status == "fetched"))
 
 
 def _tally_fetch(
@@ -777,8 +1057,7 @@ def _tally_fetch(
 ) -> None:
     target = (
         per_source.get(cand.source_id)
-        if cand.source_id is not None
-        else None
+        if cand.source_id is not None else None
     )
     if target is None:
         target = inbox_counts
@@ -786,18 +1065,6 @@ def _tally_fetch(
         target.fetched += 1
     else:
         target.failed += 1
-
-
-def _count_processed(
-    kept_persisted: list[tuple[PrefilterDecision, int]],
-    per_source: dict[int, _Counts],
-    inbox_counts: _Counts,
-) -> int:
-    total = 0
-    for counts in per_source.values():
-        total += counts.fetched + counts.failed
-    total += inbox_counts.fetched + inbox_counts.failed
-    return total
 
 
 def _finalize(
@@ -810,20 +1077,16 @@ def _finalize(
     budget_exhausted_during: str | None,
     errors: list[str],
     learning_mode: bool,
+    sweep: dict[str, Any] | None = None,
 ) -> RunSummary:
     finished_at = _utcnow()
 
     totals = {
-        "found": 0,
-        "new": 0,
-        "filtered": 0,
-        "duplicates": 0,
-        "url_pattern_skip": 0,
-        "undated_not_gazette": 0,
-        "over_source_cap": 0,
-        "dates_flooded": 0,
-        "fetched": 0,
-        "failed": 0,
+        "found": 0, "new": 0, "filtered": 0, "duplicates": 0,
+        "url_pattern_skip": 0, "undated_not_gazette": 0,
+        "undated_cap_exceeded": 0, "over_source_cap": 0,
+        "dates_flooded": 0, "kept_undated": 0,
+        "fetched": 0, "failed": 0,
     }
     per_source_json: dict[str, dict[str, Any]] = {}
     for sid, counts in per_source.items():
@@ -835,9 +1098,7 @@ def _finalize(
         totals[k] += getattr(inbox_counts, k)
 
     sources_processed = sum(1 for c in per_source.values() if c.health is not None)
-    sources_skipped = sum(
-        1 for c in per_source.values() if c.skip_reason is not None
-    )
+    sources_skipped = sum(1 for c in per_source.values() if c.skip_reason is not None)
 
     counts_json: dict[str, Any] = {
         "sources_processed": sources_processed,
@@ -864,25 +1125,12 @@ def _finalize(
     )
 
     log.info(
-        "Run %d finished: found=%d new=%d filtered=%d duplicates=%d "
-        "url_skip=%d undated_drop=%d over_cap=%d dates_flooded=%d "
-        "fetched=%d failed=%d (budget %d/%d%s)",
-        run_id,
-        totals["found"],
-        totals["new"],
-        totals["filtered"],
-        totals["duplicates"],
-        totals["url_pattern_skip"],
-        totals["undated_not_gazette"],
-        totals["over_source_cap"],
-        totals["dates_flooded"],
-        totals["fetched"],
-        totals["failed"],
-        budget.used,
-        budget.max,
+        "Run %d finished: found=%d new=%d filtered=%d fetched=%d failed=%d "
+        "(budget %d/%d%s)",
+        run_id, totals["found"], totals["new"], totals["filtered"],
+        totals["fetched"], totals["failed"], budget.used, budget.max,
         f", exhausted during {budget_exhausted_during}"
-        if budget_exhausted_during
-        else "",
+        if budget_exhausted_during else "",
     )
 
     return RunSummary(
@@ -895,4 +1143,5 @@ def _finalize(
         budget_max=budget.max,
         budget_used=budget.used,
         budget_exhausted_during=budget_exhausted_during,
+        sweep=sweep,
     )

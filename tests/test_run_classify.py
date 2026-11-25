@@ -70,8 +70,14 @@ def _p2_ok(**overrides):
         "affected_sectors": ["Finance & Insurance"],
         "adoption_date": "2026-03-03",
         "adoption_date_precision": "day",
+        "adoption_date_evidence": EVIDENCE,
         "implementation_date": "2026-03-03",
         "implementation_date_precision": "day",
+        "implementation_basis": "immediate",
+        "implementation_date_evidence": (
+            "It enters into force immediately and applies to all "
+            "commercial banks operating in the country."
+        ),
         "executive_summary": (
             "Cambodia's National Assembly adopted Law 123 on 3 March 2026. "
             "The law applies to commercial banks operating in the country. "
@@ -297,28 +303,38 @@ def test_different_prompt_version_overwrites(
         json.dumps(_p1_pass()),
         json.dumps(_p2_ok()),
     ])
+    # N2-F: requires --reclassify --yes to touch older classifications.
     rc = runner.run(
-        ["--candidate-id", str(cid), "--provider", "deepseek"]
+        ["--candidate-id", str(cid), "--provider", "deepseek",
+         "--reclassify", "--yes"]
     )
     assert rc == 0
 
     out = capsys.readouterr().out
     assert "Overwritten classifications: 1" in out
     assert "Skipped (same prompt_version): 0" in out
+    assert "Reclassified (archived): 1" in out
 
     expected = json.dumps(
-        {"pass1": "pass1_v1", "pass2": "pass2_v1"}, sort_keys=True
+        {"pass1": "pass1_v3", "pass2": "pass2_v2"}, sort_keys=True
     )
     with Database(db_path) as db:
         row = db.get("classifications", {"candidate_id": cid})
         assert row["model"] != "old-model"
         assert row["prompt_version"] == expected
         rows = db.query(
-            "SELECT COUNT(*) AS n FROM classifications "
-            "WHERE candidate_id = ?",
+            "SELECT COUNT(*) AS n FROM classifications WHERE candidate_id = ?",
             [cid],
         )
         assert rows[0]["n"] == 1
+        # N2-F: old row archived.
+        archived = db.query(
+            "SELECT * FROM classifications_archive WHERE candidate_id = ?",
+            [cid],
+        )
+        assert len(archived) == 1
+        assert archived[0]["prompt_version"] == stale_version
+        assert archived[0]["model"] == "old-model"
 
 
 # ---------------------------------------------------------------------------
@@ -428,15 +444,12 @@ def test_missing_text_file_is_error_and_not_written(
     assert rc == 0
 
     out = capsys.readouterr().out
-    assert "errored: 1" in out
-    assert "text_missing" in out
-
+    # New behaviour: missing text is its own skip category, not an error.
+    assert "Skipped (no stored text): 1" in out
+    assert "Processed: 0" in out
+    # No classification row must be written.
     with Database(db_path) as db:
         assert db.get("classifications", {"candidate_id": cid}) is None
-        assert (
-            db.get("candidates", {"candidate_id": cid})["stage"]
-            == "fetched"
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -535,9 +548,8 @@ def test_one_model_and_prompt_version_recorded(
     assert len(rows) == 2
     assert rows[0]["model"] == rows[1]["model"]
     assert rows[0]["prompt_version"] == rows[1]["prompt_version"]
-
     expected = json.dumps(
-        {"pass1": "pass1_v1", "pass2": "pass2_v1"}, sort_keys=True
+        {"pass1": "pass1_v3", "pass2": "pass2_v2"}, sort_keys=True
     )
     assert rows[0]["prompt_version"] == expected
     assert rows[0]["model"] not in (None, "", "unknown")

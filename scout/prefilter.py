@@ -74,7 +74,7 @@ candidates table, then calls prefilter(candidates, ...) with those inputs.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Mapping
 from urllib.parse import urlparse
@@ -105,6 +105,8 @@ REASON_NO_POLICY_WORDS = "no_policy_words"
 REASON_URL_PATTERN_SKIP = "url_pattern_skip"
 REASON_UNDATED_NOT_GAZETTE = "undated_not_gazette"
 REASON_OVER_SOURCE_CAP = "over_source_cap"
+REASON_UNDATED_CAP = "undated_cap"
+REASON_UNDATED_CAP_EXCEEDED = "undated_cap_exceeded"
 
 
 # ---------------------------------------------------------------------------
@@ -347,42 +349,22 @@ def prefilter(
     gazette_type_keywords: tuple[str, ...] = (),
     per_source_cap: int | None = None,
     url_skip_patterns: tuple[str, ...] = (),
+    # N1: cap on undated Tier 1 candidates per source per run.
+    # None disables. Default 40 matches spec; pipeline passes config value.
+    undated_tier1_cap_per_source: int | None = 40,
 ) -> list[PrefilterDecision]:
     """Apply the prefilter gates. Returns one decision per input candidate.
 
     Parameters
     ----------
-    candidates
-        Candidates from all adapters, in the order the pipeline wants to
-        prioritize them. See the module docstring on collision handling.
-    existing_canonical_urls
-        Canonical URLs that already have a candidates row. Built by the
-        pipeline from the candidates table.
-    sources_by_id
-        Map of source_id -> source row, so prefilter can look up tier,
-        country and type without touching the database itself.
-    policy_words
-        Flat set of policy words; typically flatten_policy_words(
-        get_policy_words()). Pass an empty set to disable gate 10 (not
-        recommended — it makes the prefilter useless on Tier 2/3 sources).
-    lookback_days
-        Number of days back from `today` that a candidate's published_at
-        must fall within. Pass a large value (e.g. 10_000) to disable.
-    today
-        Override for testing. Defaults to date.today().
-    untrustworthy_sources
-        Source ids whose published_at values should be treated as None for
-        this run. Computed by the pipeline. Default: none.
-    gazette_type_keywords
-        Keywords used to detect gazette/legislation-type sources via
-        sources.type. Whole-word, case-insensitive. Default: empty tuple
-        (every undated candidate is dropped as undated_not_gazette).
-    per_source_cap
-        Maximum new candidates kept per source per run. None or <=0
-        disables the cap. Inbox candidates are exempt.
-    url_skip_patterns
-        Whole path-segment patterns that mark a URL as a known non-article
-        page. Default: empty tuple (no URLs skipped).
+    (existing parameters unchanged; add:)
+
+    undated_tier1_cap_per_source
+        N1: Maximum undated Tier 1 candidates kept per source per run.
+        Over-cap candidates are filtered with reason
+        "undated_cap_exceeded" (they still get a candidates row with
+        stage='filtered'). None disables. Undated Tier 2/3 behaviour is
+        unchanged.
     """
     if today is None:
         today = date.today()
@@ -393,12 +375,14 @@ def prefilter(
 
     decisions: list[PrefilterDecision] = []
     seen_canonical: set[str] = set()
+    # N1: how many undated Tier 1 candidates we have kept per source so far.
+    undated_tier1_kept_by_source: dict[int, int] = {}
 
     for cand in candidates:
         canonical = cand.canonical_url
 
         # ------------------------------------------------------------------
-        # Inbox path: only dedupe gates apply.
+        # Inbox path: only dedupe gates apply. (UNCHANGED.)
         # ------------------------------------------------------------------
         if _is_inbox(cand):
             if canonical in seen_canonical:
@@ -425,7 +409,7 @@ def prefilter(
             sources_by_id.get(cand.source_id) if cand.source_id else None
         )
 
-        # Gates 1-3: source-level skips.
+        # Gates 1-3: source-level skips. (UNCHANGED.)
         if source is not None:
             if is_out_of_scope(source):
                 decisions.append(PrefilterDecision(
@@ -447,7 +431,7 @@ def prefilter(
                 ))
                 continue
 
-        # Gates 4-5: dedupe.
+        # Gates 4-5: dedupe. (UNCHANGED.)
         if canonical in seen_canonical:
             decisions.append(PrefilterDecision(
                 candidate=cand, keep=False, reason=REASON_DUPLICATE_IN_RUN,
@@ -460,7 +444,7 @@ def prefilter(
             ))
             continue
 
-        # Gate 6: URL path-segment skip patterns.
+        # Gate 6: URL path-segment skip patterns. (UNCHANGED.)
         if _url_matches_skip_pattern(cand.url, url_patterns):
             decisions.append(PrefilterDecision(
                 candidate=cand, keep=False,
@@ -468,32 +452,69 @@ def prefilter(
             ))
             continue
 
-        # Gate 7: untrustworthy-date nullification.
+        # Gate 7: untrustworthy-date nullification. (UNCHANGED.)
         effective_published_at = cand.published_at
         if cand.source_id is not None and cand.source_id in untrustworthy:
             effective_published_at = None
 
-        # Gate 8: lookback window (uses effective_published_at).
+        # Gate 8: lookback window. (UNCHANGED.)
+        # NOTE: "unknown" and any non-ISO string fall through this gate
+        # (strptime raises ValueError → returns False). Not dropped.
         if _is_outside_lookback(effective_published_at, cutoff):
             decisions.append(PrefilterDecision(
                 candidate=cand, keep=False, reason=REASON_OUTSIDE_LOOKBACK,
             ))
             continue
 
-        # Gate 9: undated candidates are kept only for gazette sources.
+        # Gate 9: undated handling. N1 change only for Tier 1.
         if not effective_published_at:
-            source_type_raw = (
-                read_field(source, "type") if source is not None else None
-            )
-            source_type = str(source_type_raw) if source_type_raw else None
-            if not _source_is_gazette_type(source_type, gazette_keywords):
-                decisions.append(PrefilterDecision(
-                    candidate=cand, keep=False,
-                    reason=REASON_UNDATED_NOT_GAZETTE,
-                ))
-                continue
+            undated_tier = source_tier(source) if source is not None else None
+            if undated_tier == "1":
+                # N1: keep undated Tier 1, cap-checked per source.
+                sid = cand.source_id
+                if (
+                    undated_tier1_cap_per_source is not None
+                    and undated_tier1_cap_per_source >= 1
+                    and sid is not None
+                    and undated_tier1_kept_by_source.get(sid, 0)
+                    >= undated_tier1_cap_per_source
+                ):
+                    decisions.append(PrefilterDecision(
+                        candidate=cand, keep=False,
+                        reason=REASON_UNDATED_CAP_EXCEEDED,
+                    ))
+                    continue
+                if sid is not None:
+                    undated_tier1_kept_by_source[sid] = (
+                        undated_tier1_kept_by_source.get(sid, 0) + 1
+                    )
+                # Persist as the literal string "unknown". Using replace()
+                # keeps this safe whether Candidate is frozen or not.
+                if not cand.published_at:
+                    cand = replace(cand, published_at="unknown")
+                # fall through to kept
+            else:
+                # Tier 2/3 undated: original behaviour. Drop non-gazette
+                # types exactly as today.
+                source_type_raw = (
+                    read_field(source, "type")
+                    if source is not None else None
+                )
+                source_type = (
+                    str(source_type_raw) if source_type_raw else None
+                )
+                if not _source_is_gazette_type(
+                    source_type, gazette_keywords
+                ):
+                    decisions.append(PrefilterDecision(
+                        candidate=cand, keep=False,
+                        reason=REASON_UNDATED_NOT_GAZETTE,
+                    ))
+                    continue
+                # gazette-type Tier 2/3 undated falls through to gate 10.
 
         # Gate 10: headline policy filter, with Tier 1 exemption.
+        # (UNCHANGED. Undated Tier 1 we just kept is exempt anyway.)
         tier = source_tier(source) if source is not None else None
         if tier != "1":
             if not _contains_policy_word(cand.title, policy_words):
@@ -508,7 +529,7 @@ def prefilter(
             candidate=cand, keep=True, reason=None,
         ))
 
-    # Gate 11: per-source cap.
+    # Gate 11: per-source cap. (UNCHANGED.)
     decisions = _apply_per_source_cap(decisions, per_source_cap)
 
     return decisions

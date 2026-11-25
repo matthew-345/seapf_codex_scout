@@ -1,0 +1,60 @@
+# Tier rules for registry sources.
+# Applied by scout.db.apply_tiers() via tools/apply_tiers.py.
+#
+# type_tiers: exact match against the CSV/DB `type` column.
+#   Types NOT listed here stay NULL and are reported for the editor to decide.
+# overrides: substring match on `name` OR `url`/domain; wins over type_tiers.
+#   Never overwrites a tier that is already non-NULL.
+#
+# Deliberately unmapped (editor must decide):
+#   "Official Gazette (mirror)"  — mirrors are not official instruments
+#   "Government Database"        — could be official or commercial
+#   "Government/Program"         — ambiguous
+#   "Legal/Regulatory Monitor"   — ambiguous
+#   "Legal / Regulatory"         — ambiguous
+
+type_tiers:
+  "Government Ministry": 1
+  "Official Gazette": 1
+  "Central Bank": 1
+  "Legislative Office": 1
+  "International Organization": 2
+  "Regional Organization": 2
+  "Reputable News": 3
+  "Reputable News / Policy": 3
+  "Think Tank": 3
+
+overrides:
+  # Vietnam ThuVienPhapLuat — commercial legal database, NOT official.
+  - name: "ThuVienPhapLuat"
+    tier: 3
+    note: "Commercial legal database; not an official Vietnamese instrument."
+  - domain: "thuvienphapluat.vn"
+    tier: 3
+    note: "Commercial legal database; not an official Vietnamese instrument."
+  # Lawphil — mirror of Philippine law, not the official gazette.
+  - name: "Lawphil"
+    tier: 3
+    note: "Mirror of Philippine law; not the official gazette."
+  - domain: "lawphil.net"
+    tier: 3
+    note: "Mirror of Philippine law; not the official gazette."
+  # State-controlled media / agencies.
+  - name: "Myanmar GNLM"
+    state_controlled: 1
+  - name: "MITV"
+    state_controlled: 1
+  - name: "SAC Office"
+    state_controlled: 1
+  - name: "AKP"
+    tier: 2
+    state_controlled: 1
+    note: "Cambodian state news agency; not an official instrument."
+  - name: "Bernama"
+    tier: 2
+    state_controlled: 1
+    note: "Malaysian state news agency; not an official instrument."
+  # IMF — international body, appears three times, tier 2.
+  - name: "IMF"
+    tier: 2
+    note: "International Monetary Fund; international body."

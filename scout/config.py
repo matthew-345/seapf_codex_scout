@@ -45,8 +45,7 @@ REQUIRED_VOCAB_KEYS: tuple[str, ...] = (
     "affected_sectors",
 )
 
-KNOWN_PROMPTS: frozenset[str] = frozenset({"pass1_v1", "pass2_v1"})
-
+KNOWN_PROMPTS: frozenset[str] = frozenset({"pass1_v1", "pass2_v1","pass1_v2", "pass2_v2", "pass1_v3"})
 
 class ConfigError(RuntimeError):
     """Raised when a config file is missing, unreadable, or malformed."""
@@ -339,7 +338,11 @@ def _read_positive_float(name: str, default: float) -> float:
 
 
 def get_settings() -> dict[str, Any]:
-    """Read .env (if present) and environment into a settings dict."""
+    """Read .env (if present) and environment into a settings dict.
+
+    N2-D: model_name is None. The model name is read ONLY from
+    config/llm.yaml. env MODEL_NAME is not consulted.
+    """
     _ensure_env_loaded()
     return {
         # LLM provider
@@ -347,13 +350,20 @@ def get_settings() -> dict[str, Any]:
         "deepseek_base_url": os.getenv(
             "DEEPSEEK_BASE_URL", "https://api.deepseek.com"
         ),
-        "model_name": os.getenv("MODEL_NAME", "deepseek-chat"),
+        # N2-D: model name is read ONLY from config/llm.yaml. Do not read
+        # MODEL_NAME from the environment. get_provider() ignores this key.
+        "model_name": None,
         "allow_real_llm": os.getenv("ALLOW_REAL_LLM", "").strip() == "1",
         # Per-run caps
         "max_requests_per_run": _read_int("MAX_REQUESTS_PER_RUN", 500),
+        "min_units_per_country": int(os.getenv("MIN_UNITS_PER_COUNTRY", "3")),
         "max_cost_usd_per_run": _read_float("MAX_COST_USD_PER_RUN", 5.0),
         "lookback_days": _read_int("LOOKBACK_DAYS", 14),
-        # Fetch settings (used by scout/fetch.py)
+        # N1
+        "undated_tier1_cap_per_source": _read_int(
+            "UNDATED_TIER1_CAP_PER_SOURCE", 40
+        ),
+        # Fetch settings
         "fetch_connect_timeout": _read_positive_float(
             "FETCH_CONNECT_TIMEOUT", 10.0
         ),

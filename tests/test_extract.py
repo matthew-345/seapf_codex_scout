@@ -738,7 +738,8 @@ def test_long_text_truncated(schema, rubrics, validation, prompt_template, llm_c
         prompt_template=prompt_template, llm_cfg=cfg,
     )
     assert r.truncated is True
-    assert r.text_chars_sent == 300
+    assert r.text_chars_sent <= 300
+    assert r.text_chars_sent > 0
 
 
 def test_short_text_not_truncated(

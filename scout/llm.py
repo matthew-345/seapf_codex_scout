@@ -70,7 +70,7 @@ class LLMCallError(LLMError):
 
 @lru_cache(maxsize=1)
 def load_llm_config() -> dict[str, Any]:
-    """Read config/llm.yaml via config.get_llm_config, with light validation."""
+    """Read config/llm.yaml with light validation."""
     try:
         raw = get_llm_config()
     except ConfigError as exc:
@@ -108,6 +108,10 @@ def load_llm_config() -> dict[str, Any]:
         "max_chars_per_article": max_chars,
         "min_text_chars": min_chars,
         "assessment_words": [w.strip() for w in words if w.strip()],
+        # N2-D additions:
+        "pricing": raw.get("pricing") or {},
+        "cost_cap_usd": raw.get("cost_cap_usd"),
+        "max_input_chars": raw.get("max_input_chars"),
     }
 
 
@@ -440,9 +444,13 @@ def get_provider(
     if settings is None:
         settings = get_settings()
     if cost_tracker is None:
-        cost_tracker = CostTracker(cap_usd=float(settings["max_cost_usd_per_run"]))
+        cap = settings.get("max_cost_usd_per_run")
+        if cap is None:
+            cap = load_llm_config().get("cost_cap_usd") or 0.60
+        cost_tracker = CostTracker(cap_usd=float(cap))
     if model is None:
-        model = settings.get("model_name") or load_llm_config()["default_model"]
+        # N2-D: model ONLY from config/llm.yaml
+        model = load_llm_config()["default_model"]
 
     if name == "mock":
         return MockProvider(model=model, cost_tracker=cost_tracker)
@@ -454,6 +462,24 @@ def get_provider(
         api_key = settings.get("deepseek_api_key") or ""
         if not api_key:
             raise LLMNotConfigured("DEEPSEEK_API_KEY is not set.")
+        # N2-D: refuse real runs while pricing is not verified.
+        pricing = load_llm_config().get("pricing") or {}
+        if not pricing.get("verified"):
+            raise LLMNotConfigured(
+                "config/llm.yaml pricing.verified is not true. "
+                "Open https://api-docs.deepseek.com/quick_start/pricing, "
+                "fill in input_per_million_usd and output_per_million_usd, "
+                "and set verified: true before running a real classification."
+            )
+        if (
+            pricing.get("input_per_million_usd") is None
+            or pricing.get("output_per_million_usd") is None
+        ):
+            raise LLMNotConfigured(
+                "config/llm.yaml pricing prices are null. Fill in the "
+                "verified numbers from the DeepSeek pricing page and set "
+                "verified: true before running a real classification."
+            )
         return DeepSeekProvider(
             model=model,
             cost_tracker=cost_tracker,
